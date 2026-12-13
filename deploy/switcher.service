@@ -1,0 +1,20 @@
+[Unit]
+Description=八路直播导播台 (8-channel live switcher)
+After=network.target sound.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=dytv
+WorkingDirectory=/home/dytv/switcher
+ExecStart=/usr/bin/python3 -m switcher --no-browser
+Restart=always
+RestartSec=3
+TimeoutStopSec=25
+KillMode=mixed
+Environment=PYTHONUNBUFFERED=1
+# 采集卡与声卡都在 video/audio 组，服务以普通用户运行即可
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

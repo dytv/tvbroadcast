@@ -1,0 +1,7 @@
+{
+  "_说明": "复制为 remote.json 后填入你的服务器信息。remote.json 含明文密码，已在 .gitignore 中排除，不要提交。",
+  "host": "192.168.1.100",
+  "port": 22,
+  "user": "dytv",
+  "password": "你的密码"
+}

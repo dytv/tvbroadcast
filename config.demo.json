@@ -1,0 +1,54 @@
+{
+  "server": { "host": "0.0.0.0", "port": 8765, "open_browser": true },
+  "video": {
+    "width": 1280, "height": 720, "fps": 25,
+    "bitrate": "4000k", "preset": "veryfast", "gop_seconds": 2
+  },
+  "stream": { "fps": 8, "pgm_width": 854, "pvw_width": 480, "mv_width": 1280, "jpeg_quality": 70 },
+  "audio": {
+    "enabled": true, "sample_rate": 48000, "channels": 2,
+    "master": 0.9, "follow_program": true
+  },
+  "output": { "record_dir": "recordings", "auto_record": true, "rtmp": "" },
+  "graphics": { "clock": true, "logo": { "enabled": false, "path": "assets/logo.png" } },
+  "sources": [
+    {
+      "id": "SDI1", "group": "SDI 采集", "name": "1 路 SDI",
+      "input_type": "lavfi", "input": "testsrc2=size=1280x720:rate=25",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=440:sample_rate=48000"
+    },
+    {
+      "id": "SDI2", "group": "SDI 采集", "name": "2 路 SDI",
+      "input_type": "lavfi", "input": "testsrc=size=1280x720:rate=25",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=554:sample_rate=48000"
+    },
+    {
+      "id": "SDI3", "group": "SDI 采集", "name": "3 路 SDI",
+      "input_type": "lavfi", "input": "rgbtestsrc=size=1280x720:rate=25",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=659:sample_rate=48000"
+    },
+    {
+      "id": "SDI4", "group": "SDI 采集", "name": "4 路 SDI",
+      "input_type": "lavfi", "input": "smptebars=size=1280x720:rate=25",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=880:sample_rate=48000"
+    },
+    {
+      "id": "VTR1", "group": "视频播放", "name": "播放 1",
+      "input_type": "file", "input": "media/vtr1.mp4", "loop": true, "audio": true
+    },
+    {
+      "id": "VTR2", "group": "视频播放", "name": "播放 2",
+      "input_type": "file", "input": "media/vtr2.mp4", "loop": true, "audio": true
+    },
+    {
+      "id": "NET1", "group": "网络信号", "name": "网络 1",
+      "input_type": "lavfi", "input": "testsrc2=size=1280x720:rate=25",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=300:sample_rate=48000"
+    },
+    {
+      "id": "NET2", "group": "网络信号", "name": "网络 2",
+      "input_type": "lavfi", "input": "gradients=size=1280x720:rate=25:speed=0.03",
+      "audio_input_type": "lavfi", "audio_input": "sine=frequency=200:sample_rate=48000"
+    }
+  ]
+}

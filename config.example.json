@@ -1,0 +1,88 @@
+{
+  "server": { "host": "0.0.0.0", "port": 8765, "open_browser": false },
+
+  "video": {
+    "width": 1280, "height": 720, "fps": 25,
+    "bitrate": "4000k", "preset": "veryfast", "gop_seconds": 2
+  },
+
+  "stream": { "fps": 8, "pgm_width": 854, "pvw_width": 480, "mv_width": 1280, "jpeg_quality": 70 },
+
+  "audio": {
+    "enabled": true, "sample_rate": 48000, "channels": 2,
+    "master": 0.9, "follow_program": true,
+    "trim": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "mute": [false, true, true, true, true, true, true, true, true, true],
+    "usb_device": "plughw:0,0",
+    "file": ""
+  },
+
+  "output": {
+    "record_dir": "recordings",
+    "auto_record": false,
+    "rtmps": ["", "", ""],
+    "push_on": [false, false, false]
+  },
+
+  "graphics": {
+    "clock": true,
+    "logo": { "enabled": false, "path": "assets/logo.png" }
+  },
+
+  "sources": [
+    {
+      "id": "SDI1", "group": "SDI 采集", "name": "1 路 SDI",
+      "input_type": "v4l2", "device": "/dev/video0",
+      "input_format": "yuyv422", "size": "1920x1080", "framerate": 25,
+      "audio_device": "hw:1,0"
+    },
+    {
+      "id": "SDI2", "group": "SDI 采集", "name": "2 路 SDI",
+      "input_type": "v4l2", "device": "/dev/video2",
+      "input_format": "yuyv422", "size": "1920x1080", "framerate": 25,
+      "audio_device": "hw:2,0"
+    },
+    {
+      "id": "SDI3", "group": "SDI 采集", "name": "3 路 SDI",
+      "input_type": "v4l2", "device": "/dev/video4",
+      "input_format": "yuyv422", "size": "1920x1080", "framerate": 25,
+      "audio_device": "hw:3,0"
+    },
+    {
+      "id": "SDI4", "group": "SDI 采集", "name": "4 路 SDI",
+      "input_type": "v4l2", "device": "/dev/video6",
+      "input_format": "yuyv422", "size": "1920x1080", "framerate": 25,
+      "audio_device": "hw:4,0"
+    },
+    {
+      "id": "VTR1", "group": "视频播放", "name": "视频 1",
+      "input_type": "file", "input": "media/vtr1.mp4", "loop": false, "audio": true
+    },
+    {
+      "id": "VTR2", "group": "视频播放", "name": "视频 2",
+      "input_type": "file", "input": "media/vtr2.mp4", "loop": false, "audio": true
+    },
+    {
+      "id": "NET1", "group": "网络信号", "name": "网络 1",
+      "input_type": "rtsp", "input": "rtsp://192.168.1.10:554/live/1", "audio": true
+    },
+    {
+      "id": "NET2", "group": "网络信号", "name": "网络 2",
+      "input_type": "http", "input": "http://192.168.1.10:8080/live/2.m3u8", "audio": true
+    }
+  ],
+
+  "layers": {
+    "TL":   { "label": "左上角", "anchor": "TL",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 40, "bg": true },
+    "TR":   { "label": "右上角", "anchor": "TR",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 0,  "bg": true },
+    "BL":   { "label": "左下角", "anchor": "BL",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 0,  "bg": true },
+    "BR":   { "label": "右下角", "anchor": "BR",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 0,  "bg": true },
+    "MC":   { "label": "中下",   "anchor": "MC",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 0,  "bg": true },
+    "MT":   { "label": "中上",   "anchor": "MT",  "on": false, "text": "", "color": "#ffffff", "size": 34, "font": "hei", "dx": 0, "dy": 0,  "bg": true },
+    "FS1":  { "label": "全屏 1", "anchor": "FS1", "on": false, "text": "", "color": "#ffffff", "size": 60, "font": "hei", "dx": 0, "dy": 0,  "bg": true, "img": "", "fit": "contain" },
+    "FS2":  { "label": "全屏 2", "anchor": "FS2", "on": false, "text": "", "color": "#ffffff", "size": 60, "font": "hei", "dx": 0, "dy": 0,  "bg": true, "img": "", "fit": "contain" },
+    "LOGO": { "label": "台标",   "anchor": "TR",  "on": false, "text": "", "color": "#ffffff", "size": 90, "font": "hei", "dx": 0, "dy": 0,  "bg": true, "img": "", "fit": "custom" }
+  },
+
+  "monitors": { "on": false }
+}

@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八路直播导播台</title>
+<style>
+  :root{
+    --bg:#0b0d11; --panel:#14181f; --panel2:#1b2029; --line:#252b35;
+    --txt:#e8edf5; --dim:#8b95a5; --pgm:#e83030; --pvw:#1fbf63; --acc:#2f9bff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:14px/1.45 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+       height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;
+         padding:7px 16px;background:var(--panel);border-bottom:1px solid var(--line);
+         flex:none;min-height:38px}
+  .center-title{font-size:14px;font-weight:600;letter-spacing:3px;color:#cfd9e6;
+                white-space:nowrap;padding:0 10px}
+  .sigbar{display:flex;align-items:center;gap:18px;white-space:nowrap;overflow:hidden;min-width:0}
+  .sg{display:flex;align-items:center;gap:6px;font-size:12px;color:#97a2b2;letter-spacing:.3px}
+  .sg i{width:7px;height:7px;border-radius:50%;background:#39404a;display:block;flex:none}
+  .sg.live i{background:var(--pvw);box-shadow:0 0 6px #1fbf6399}
+  .sg.wait i{background:#ffb03a}
+  .sg.err i{background:var(--pgm)}
+  .sg.pgm{color:#ffb4b4;background:#33161a;box-shadow:inset 0 0 0 1px #6a2a30}
+  .sg.pgm b{color:#ff7d7d}
+  .sg.pvw{color:#a9e9c6;background:#16382a;box-shadow:inset 0 0 0 1px #2a8055}
+  .sg.pvw b{color:#6ff0a3}
+  .sg.pgm,.sg.pvw{padding:2px 7px;border-radius:4px}
+  .sg.sep{border-left:1px solid #2b3340;padding-left:12px;margin-left:3px}
+  .sg b{font-weight:600}
+  .hstat{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--dim);
+         flex:none;white-space:nowrap;justify-self:end;overflow:hidden}
+  @media (max-width:1720px){
+    .sg{font-size:11px;gap:4px}
+    .sigbar{gap:11px}
+    .center-title{font-size:12.5px;letter-spacing:1.5px;padding:0 6px}
+    .hstat{gap:11px;font-size:11.5px}
+    .maint-btn{padding:2px 7px;font-size:11px}
+  }
+  .hstat b{color:var(--txt);font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;background:#3a4048;display:inline-block;margin-right:6px}
+  .dot.on{background:var(--pvw);box-shadow:0 0 8px var(--pvw)}
+  .dot.rec{background:var(--pgm);box-shadow:0 0 8px var(--pgm);animation:blink 1.4s infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 356px;gap:10px;padding:10px;min-height:0}
+  .stage{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden}
+  @media (max-width:760px){
+    #vtr{grid-template-columns:minmax(0,1fr)}
+  }
+  .monitors{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+            grid-template-rows:repeat(2,minmax(0,auto));gap:10px;min-height:0;
+            align-content:start;flex:none}
+  .lower{flex:none;display:grid;grid-template-columns:minmax(0,0.26fr) minmax(0,1fr);
+         grid-auto-rows:auto;gap:10px;align-items:stretch}
+  .lower .card{display:flex;flex-direction:column;overflow:hidden}
+  .l3grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+  .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);
+         gap:7px;min-height:0;overflow:auto;padding-right:2px}
+  .slot{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:5px;
+        padding:5px 108px 5px 10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px;
+        min-height:48px;transition:border-color .12s,background .12s}
+  .slot:hover{border-color:#3a4a63}
+  .slot.sel{border-color:var(--acc);box-shadow:0 0 0 1px #2f9bff55}
+  .slot.on{background:#14321f;border-color:#2a8055}
+  .slot b{font-size:12.5px;color:#93a3b8;font-weight:600;letter-spacing:.5px;padding-left:13px}
+  .slot span{font-size:14px;color:#e2eaf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:13px}
+  .slot i{position:absolute;left:10px;top:11px;width:7px;height:7px;border-radius:50%;background:#39404a}
+  .slot.on i{background:var(--pvw);box-shadow:0 0 6px var(--pvw)}
+  .slot .ud{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px}
+  .slot .ud button{width:27px;height:20px;padding:0;font-size:10px;line-height:1;cursor:pointer;
+                   border:1px solid #2f3a4a;background:#0d1116;color:#9fb0c6;border-radius:3px}
+  .slot .ud button:hover{border-color:var(--acc);color:#fff;background:#16202c}
+  .slot .gear{position:absolute;right:76px;top:50%;transform:translateY(-50%);width:30px;height:30px;
+              line-height:28px;text-align:center;font-size:16px;color:#8b95a5;cursor:pointer;border-radius:6px;
+              border:1px solid #39404a;background:#0d1116}
+  .slot .gear:hover{background:#16202c;color:#fff;border-color:var(--acc)}
+  .slot .eye{position:absolute;right:42px;top:50%;transform:translateY(-50%);width:30px;height:30px;
+             line-height:28px;text-align:center;font-size:15px;cursor:pointer;border-radius:50%;
+             border:1px solid #39404a;background:#0d1116;color:#5b6673}
+  .slot .eye.on{color:#04140a;background:var(--pvw);border-color:var(--pvw);box-shadow:0 0 8px #2fd47a99}
+  .slot .eye:hover{border-color:#8fa0b8;color:#e8edf5}
+  .slot.on i{background:var(--pvw);box-shadow:0 0 6px var(--pvw)}
+  .lp{position:fixed;left:12px;bottom:12px;width:304px;z-index:70;background:#14181ff2;
+      border:1px solid #2f3a4a;border-radius:8px;padding:10px 11px;box-shadow:0 14px 34px #000b;
+      backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:7px}
+  .lp[hidden]{display:none}
+  .lp-h{display:flex;align-items:center;justify-content:space-between}
+  .lp-h b{font-size:12.5px;color:#cfd9e6;letter-spacing:1px}
+  .lp-x{background:none;border:0;color:#8b95a5;font-size:19px;line-height:1;cursor:pointer;padding:0 2px}
+  .lp-x:hover{color:#fff}
+  .lp textarea{width:100%;background:#0f1319;border:1px solid var(--line);color:var(--txt);
+               border-radius:4px;padding:5px 7px;font:13px/1.4 inherit;resize:none}
+  .lp-row{display:flex;align-items:center;gap:7px;font-size:12px;color:#8b95a5}
+  .lp-row>span:first-child{width:38px;flex:none;text-align:right}
+  .lp-row input[type=number]{width:64px;background:#0f1319;border:1px solid var(--line);color:var(--txt);
+                             border-radius:4px;padding:3px 6px;font-size:12px}
+  .lp-row input[type=color]{width:44px;height:24px;background:#0f1319;border:1px solid var(--line);
+                            border-radius:4px;padding:1px}
+  .lp-row select{flex:1;background:#0f1319;border:1px solid var(--line);color:var(--txt);
+                 border-radius:4px;padding:3px 6px;font-size:12px}
+  .lp-ft{border-top:1px solid var(--line);padding-top:7px;display:flex;justify-content:space-between;align-items:center}
+  #vtr{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  @media (max-width:1280px){
+    .lower{grid-template-columns:186px minmax(0,1fr)}
+    .l3grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .lower .card h3 em{display:none}
+    .hstat .hx{display:none}
+    .slot{padding:4px 92px 4px 8px;min-height:44px}
+    .slot b{font-size:11px;padding-left:11px}
+    .slot span{font-size:12px;padding-left:11px}
+    .slot i{left:8px}
+    .slot .gear{right:62px;width:26px;height:26px;line-height:24px;font-size:14px}
+    .slot .eye{right:33px;width:26px;height:26px;line-height:24px;font-size:13px}
+    .slot .ud{right:4px}
+    .slot .ud button{width:24px;height:18px}
+  }
+  .mon{position:relative;background:#000;border:1px solid var(--line);border-radius:5px;overflow:hidden;
+       display:flex;align-items:center;justify-content:center;margin:0 auto;
+       width:min(100%, calc(32vh * 16 / 9));aspect-ratio:16/9}
+  .mon img{width:100%;height:100%;object-fit:contain;display:block}
+  .mon .tag{position:absolute;top:0;left:0;padding:3px 10px;font-size:11.5px;font-weight:700;letter-spacing:1px;
+            border-bottom-right-radius:5px;background:#000a;color:#cbd3df}
+  .mon.pgm{border-color:#3a1518}
+  .mon.pgm.live{border-color:var(--pgm);box-shadow:0 0 16px #e8303022}
+  .mon.pgm .tag.on{background:var(--pgm);color:#fff}
+  .mon.pvw.live{border-color:var(--pvw)}
+  .mon.pvw .tag.on{background:var(--pvw);color:#04140a}
+  .lcd{position:absolute;bottom:0;right:0;padding:2px 8px;background:#000a;font:11.5px ui-monospace,monospace;color:#9fb0c6}
+  .mon .mutetip{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);display:none;white-space:nowrap;
+                font:700 11px ui-monospace,monospace;letter-spacing:.5px;color:#ff7a6c;background:#000000c4;
+                border:1px solid #ff7a6c55;border-radius:3px;padding:3px 9px;pointer-events:none;z-index:5}
+  .mon .mutetip.on{display:block}
+  /* 控制端监听 PGM 声音 */
+  .mon .listenbtn{position:absolute;left:8px;bottom:8px;z-index:6;display:flex;align-items:center;gap:5px;
+                padding:4px 10px;border-radius:4px;cursor:pointer;font:700 11px/1.4 ui-monospace,monospace;
+                letter-spacing:.4px;color:#c8d4e4;background:#0b1119d9;border:1px solid #ffffff33;
+                transition:all .15s}
+  .mon .listenbtn:hover{border-color:#5aa9ff88;color:#e8f1ff}
+  .mon .listenbtn.on{background:#0d2b1c;border-color:#22c55e88;color:#5ff09a}
+  .mon .listenbtn .dot{width:6px;height:6px;border-radius:50%;background:#5b6473}
+  .mon .listenbtn.on .dot{background:#22c55e;box-shadow:0 0 6px #22c55e}
+  .mon .listenbtn .bars{display:inline-flex;align-items:flex-end;gap:2px;height:9px}
+  .mon .listenbtn .bars i{width:2px;height:4px;background:#4b5563;display:block}
+  .mon .listenbtn.on .bars i{background:#22c55e;animation:lbar .9s infinite ease-in-out}
+  .mon .listenbtn.on .bars i:nth-child(2){animation-delay:.15s}
+  .mon .listenbtn.on .bars i:nth-child(3){animation-delay:.3s}
+  @keyframes lbar{0%,100%{height:3px}50%{height:9px}}
+  /* 监视窗左右两侧的音量柱（EBU/PPM 三色：-20 以下绿、-20~-9 黄、-9 以上红） */
+  .monbox{display:flex;align-items:stretch;justify-content:center;gap:14px;min-width:0}
+  /* 画面宽度必须给两侧表让位：两侧各(刻度30+柱13+内隙2)=45，加两道 14px 间隙，共 118，留 6 余量 */
+  .monbox .mon{align-self:center;margin:0;flex:1 1 auto;min-width:0;width:auto;position:relative;z-index:1;
+               max-width:min(calc(32vh * 16 / 9), calc(100% - 124px))}
+  .monbox .vside{position:relative;z-index:3}
+  .monbox .vmeter{flex:0 0 13px;width:13px;align-self:stretch;border-radius:3px;background:#12181f;
+                  border:1px solid #ffffff3d;position:relative;overflow:hidden;
+                  box-shadow:inset 0 0 5px #000a}
+  /* 色块固定在轨道上，靠裁剪显示高度，颜色永远不会随柱高跑位 */
+  .monbox .vmeter i{position:absolute;left:0;right:0;top:0;bottom:0;width:100%;height:100%;
+                    background:linear-gradient(to top,
+                      #22c55e 0%, #22c55e 66.4%,
+                      #eab308 66.4%, #eab308 84.8%,
+                      #ef4444 84.8%, #ef4444 100%);
+                    clip-path:inset(100% 0 0 0);
+                    transition:clip-path .075s linear}
+  .monbox .vscale{position:relative;flex:0 0 30px;align-self:stretch;
+                  font:10.5px/1 ui-monospace,monospace;color:#b6c2d4;user-select:none}
+  /* 左刻度：文字在左、刻度线贴柱；右刻度：刻度线贴柱、文字在右，两边都不压柱 */
+  .monbox .vscale b{position:absolute;right:0;left:auto;transform:translateY(50%);font-weight:400;
+                    display:flex;flex-direction:row-reverse;align-items:center;gap:3px;white-space:nowrap}
+  .monbox .vscale b::before{content:"";width:5px;height:1px;background:#6b7788;display:block}
+  .monbox .vscale b.top{transform:translateY(0)}
+  .monbox .vscale b.bot{transform:translateY(100%)}
+  .monbox .vside{display:flex;align-items:stretch;gap:2px;flex:0 0 auto;position:relative}
+  .monbox .vside.lab{padding-top:13px}
+  .monbox .vside .lb{position:absolute;top:15px;width:13px;text-align:center;
+                     font:700 8.5px/1 ui-monospace,monospace;color:#eaf1fa;opacity:.85}
+  .monbox .vside.l .lb{right:0;left:auto}
+  .monbox .vside.r .lb{left:0;right:auto}
+  .monbox .vscale.rt b{left:0;right:auto;flex-direction:row}
+
+  .strip{grid-column:1/3;display:grid;grid-template-columns:repeat(4,1fr);
+         grid-template-rows:repeat(2,auto);gap:5px;min-height:0;align-content:start}
+  .tile{position:relative;background:#0f1216 center/400% 200% no-repeat;border:1px solid #2a303a;
+        border-radius:4px;cursor:pointer;overflow:hidden;width:100%;aspect-ratio:16/9}
+  .tile.pgm{border-color:var(--pgm);box-shadow:0 0 0 1px var(--pgm) inset}
+  .tile.pvw{border-color:var(--pvw);box-shadow:0 0 0 1px var(--pvw) inset}
+  .tile .lb{position:absolute;left:0;right:0;bottom:0;background:#000b;font-size:11.5px;
+            padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c9d2de}
+
+  .cell{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .nbfoot{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;gap:5px;
+          padding:3px 5px;min-width:0;background:#000c;border-top:1px solid #ffffff14}
+  .tile.netonly .lb{display:none}
+  .nbfoot i{width:7px;height:7px;border-radius:50%;background:#39404a;flex:none;display:block}
+  .nbfoot.live i{background:var(--pvw);box-shadow:0 0 6px #1fbf6399}
+  .nbfoot.wait i{background:#ffb03a}
+  .nbfoot.err i{background:var(--pgm)}
+  .nbfoot b{font-size:10.5px;color:#98a3b3;font-weight:600;white-space:nowrap;flex:none}
+  .nbfoot input{flex:1;min-width:0;background:#0a0d1299;border:1px solid var(--line);color:var(--txt);
+                border-radius:3px;padding:1px 5px;font-size:11px;height:19px;font-family:ui-monospace,monospace}
+  .nbfoot input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 1px #2f9bff55}
+  .nbfoot .tip{font-size:10px;flex:none;color:#5a6371;min-width:38px;text-align:right}
+  @media (max-width:1500px){ .nbfoot .tip{display:none} }
+  .tile.pgm .lb{background:var(--pgm);color:#fff}
+  .tile.pvw .lb{background:var(--pvw);color:#04140a}
+
+  aside{display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding-right:2px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:9px 10px}
+  .card h3{font-size:11px;color:var(--dim);font-weight:600;letter-spacing:1.5px;margin-bottom:7px;
+           display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h3 em{font-style:normal;color:#556;font-size:10px;letter-spacing:0}
+  .sub-all{margin-left:auto;flex:none;padding:3px 9px;border-radius:3px;cursor:pointer;font-size:10.5px;
+           font-weight:600;letter-spacing:.5px;border:1px solid #2a8055;background:#12351f;color:#5fe08f}
+  .sub-all.off{border-color:#4a5464;background:#0d1116;color:#7d8998}
+  .sub-all:hover{border-color:var(--acc);color:#fff}
+  .grp{font-size:10.5px;color:#68717f;margin:3px 0 4px;letter-spacing:1px}
+
+  .src{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:6px;
+       padding:5px 8px;border-radius:4px;background:var(--panel2);border:1px solid transparent;margin-bottom:4px}
+  .src.pgm{border-color:var(--pgm);background:#2a1416}
+  .src.pvw{border-color:var(--pvw);background:#12241a}
+  .src .nm{font-size:12.5px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap;
+           overflow:hidden;text-overflow:ellipsis}
+  .src .sub{font-size:10.5px;color:var(--dim);font-weight:400}
+  .src .acts{display:flex;gap:3px}
+  .src button{padding:3px 7px;font-size:10.5px;border-radius:3px;border:1px solid var(--line);
+              background:#0d1116;color:var(--dim);cursor:pointer}
+  .src button:hover{border-color:var(--acc);color:#fff}
+  .src.pgm button.pgmbtn{background:var(--pgm);border-color:var(--pgm);color:#fff}
+  .src.pvw button.pvwbtn{background:var(--pvw);border-color:var(--pvw);color:#04140a}
+  .bad{color:#ffb03a}
+
+  .row{display:flex;gap:5px;flex-wrap:wrap}
+  button.t{padding:7px 0;flex:1;min-width:54px;border-radius:4px;border:1px solid var(--line);
+           background:#0d1116;color:var(--dim);cursor:pointer;font-size:11.5px;font-weight:600}
+  button.t:hover{color:#fff;border-color:#3a4351}
+  button.t.on{background:var(--acc);border-color:var(--acc);color:#03121f}
+  button.t.big{padding:9px 0;font-size:12.5px}
+  button.auto{background:#2a1d0f;border-color:#5a4322;color:#ffc46b}
+  button.danger{background:#2a1214;border-color:#5e2a2e;color:#ff8a8a}
+  button.danger.on{background:var(--pgm);border-color:var(--pgm);color:#fff}
+  input[type=text],input[type=number]{width:100%;background:#0a0d12;border:1px solid var(--line);
+        color:var(--txt);border-radius:3px;padding:5px 7px;font-size:12px;font-family:inherit}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  label.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer;padding:2px 0}
+  label.chk input{accent-color:var(--acc)}
+  .kv{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);padding:1px 0;gap:8px}
+  .kv b{color:var(--txt);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+  .hint{font-size:10.5px;color:#5a6371;margin-top:5px;line-height:1.55}
+  .vtr{display:flex;flex-direction:column;gap:5px;background:#0f1319;border:1px solid var(--line);
+       border-radius:5px;padding:7px 8px;min-width:0}
+  .vtr .vh{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+  .vtr .vh b{font-size:12px;font-weight:600;color:#dfe7f2;white-space:nowrap}
+  .vtr .p{font:10.5px ui-monospace,monospace;color:#8fa0b5;white-space:nowrap}
+  .bar{height:3px;background:#232a34;border-radius:2px;overflow:hidden;margin-top:1px}
+  .bar i{display:block;height:100%;background:var(--acc);width:0}
+  .vtr .acts{display:flex;gap:5px}
+  .vtr .acts button{flex:1;padding:3px 0;border:1px solid #252b35;background:#0d1116;color:#8b95a5;
+                    border-radius:3px;cursor:pointer;font-size:12px}
+  .vtr .acts button:hover{border-color:var(--acc);color:#cfd9e6}
+  .vtr .srcrow{display:flex;gap:4px;align-items:center;min-width:0}
+  .vtr .srcrow select{flex:1;min-width:0;height:22px;padding:0 3px;font-size:11px;border-radius:3px;
+      border:1px solid #252b35;background:#0d1116;color:#b9c6d6}
+  .vtr .vbtn{flex:none;height:22px;padding:0 7px;font-size:11px;border-radius:3px;cursor:pointer;
+      border:1px solid #2f3a4a;background:#0d1116;color:#9fb0c6;white-space:nowrap}
+  .vtr .vbtn:hover{border-color:var(--acc);color:#fff;background:#16202c}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:120;display:none;
+      max-width:62vw;padding:9px 16px;border-radius:6px;background:#141a22f2;border:1px solid #334152;
+      color:#dfe7f2;font-size:12.5px;line-height:1.5;box-shadow:0 10px 28px #000a;text-align:center}
+  .toast.on{display:block}
+  ::-webkit-scrollbar{width:7px}::-webkit-scrollbar-thumb{background:#2a313b;border-radius:4px}
+  .lp-btn{padding:3px 9px;border:1px solid #2f3a4a;background:#0d1116;color:#cfd9e6;border-radius:4px;
+          cursor:pointer;font-size:12px;white-space:nowrap}
+  .lp-btn:hover{border-color:var(--acc);color:#fff}
+  .lp-img{display:flex;flex-direction:column;gap:6px}
+  .lp-img .prev{height:64px;border:1px solid var(--line);border-radius:4px;background:#0a0d12 center/contain no-repeat}
+  .up{position:fixed;left:326px;bottom:12px;width:280px;z-index:80;background:#14181ff7;border:1px solid #2f3a4a;
+      border-radius:8px;padding:11px 12px;box-shadow:0 14px 34px #000b;display:flex;flex-direction:column;gap:8px}
+  .up[hidden]{display:none}
+  .up-h{display:flex;align-items:center;justify-content:space-between}
+  .up-h b{font-size:12.5px;color:#cfd9e6;letter-spacing:1px}
+  .up-qr{width:100%;aspect-ratio:1;background:#fff;border-radius:6px;object-fit:contain}
+  .up-tip{font-size:11px;color:#8b95a5;line-height:1.5}
+  .up-msg{font-size:11.5px;color:#8b95a5;min-height:16px}
+  .lp [hidden],.up [hidden],.lp-img[hidden]{display:none!important}
+  .maint-btn{padding:2px 10px;border:1px solid #2f3a4a;background:#0d1116;color:#9fb0c6;border-radius:4px;
+             cursor:pointer;font-size:11.5px;flex:none}
+  .maint-btn:hover{border-color:var(--acc);color:#e8edf5}
+  .maint{position:fixed;right:372px;top:44px;width:296px;z-index:90;background:#14181ff7;border:1px solid #2f3a4a;
+         border-radius:8px;padding:10px 11px;box-shadow:0 14px 34px #000b;display:flex;flex-direction:column;gap:8px;
+         max-height:calc(100vh - 56px);overflow-y:auto}
+  .maint[hidden]{display:none}
+  /* 帮助面板 */
+  .hp{position:fixed;inset:0;z-index:88;background:rgba(4,6,9,.76);
+      display:flex;align-items:center;justify-content:center}
+  .hp[hidden]{display:none!important}
+  .hp-box{width:min(1120px,95vw);height:min(800px,90vh);background:#12161c;border:1px solid #2a3240;
+      border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+  .hp-hd{display:flex;align-items:center;justify-content:space-between;
+      padding:10px 14px;border-bottom:1px solid #232b36}
+  .hp-hd b{font-size:13px;letter-spacing:1px;color:#cfd9e6}
+  .hp-hd .sub{font-size:11px;color:#6f7b8c;margin-left:10px;letter-spacing:0}
+  .hp-body{flex:1;display:flex;min-height:0}
+  .hp-nav{width:200px;flex:none;border-right:1px solid #232b36;overflow:auto;padding:8px}
+  .hp-nav button{display:block;width:100%;text-align:left;background:none;border:0;color:#93a0b2;
+      font-size:12px;line-height:1.5;padding:7px 9px;border-radius:5px;cursor:pointer;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis}
+  .hp-nav button:hover{background:#1a2029;color:#dfe8f4}
+  .hp-nav button.on{background:#1b2532;color:#8fd0ff}
+  .hp-doc{flex:1;min-width:0;overflow:auto;padding:16px 22px 48px;
+      font-size:12.5px;line-height:1.85;color:#a9b6c7}
+  .hp-doc h4{margin:22px 0 6px;font-size:13.5px;color:#e2ebf6;letter-spacing:.5px;scroll-margin-top:8px}
+  .hp-doc h4:first-child{margin-top:0}
+  .hp-doc p{margin:5px 0}
+  .hp-doc ul,.hp-doc ol{margin:5px 0 5px 20px;padding:0}
+  .hp-doc li{margin:3px 0}
+  .hp-doc b{color:#d3deeb;font-weight:600}
+  .hp-doc em{color:#8fd0ff;font-style:normal}
+  .hp-doc code{font:11.5px ui-monospace,monospace;background:#0a0d12;border:1px solid #1e2531;
+      border-radius:3px;padding:1px 4px;color:#8fd0ff}
+  .hp-doc table{border-collapse:collapse;margin:7px 0;font-size:12px}
+  .hp-doc th,.hp-doc td{border:1px solid #232b36;padding:4px 9px;text-align:left;vertical-align:top}
+  .hp-doc th{background:#161c25;color:#cfd9e6;font-weight:400;white-space:nowrap}
+  .hp-doc .tip{color:#7d8797}
+  .hp-warn{border:1px solid #7a3030;background:#2a1416;border-radius:6px;padding:9px 12px;margin:0 0 14px;
+      color:#ffc9c0;font-size:12.5px;line-height:1.75}
+  .hp-warn b{color:#ffb3a6}
+  .hp-warn u{text-decoration:none;color:#8fd0ff}
+  .hp-doc hr{border:0;border-top:1px solid #1f2733;margin:16px 0}
+  .maint-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .maint-grid .t{font-size:11.5px;padding:5px 2px}
+  .maint-info{font-size:11px;color:#8b95a5;line-height:1.5;white-space:pre-wrap}
+  .maint-sec{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px}
+  .maint-h{font-size:11.5px;color:#cfd9e6;letter-spacing:.5px}
+  .maint-sec label{display:flex;align-items:center;gap:6px;font-size:11px;color:#8b95a5;white-space:nowrap}
+  .maint-sec input{flex:1;min-width:0;background:#0a0d12;border:1px solid var(--line);color:var(--txt);
+                   border-radius:3px;padding:3px 6px;font-size:11px}
+  .fm-tabs{display:flex;gap:4px}
+  .fm-tab{flex:1;padding:3px 0;font-size:11px;background:#0d1116;border:1px solid var(--line);
+          color:#8b95a5;border-radius:3px;cursor:pointer}
+  .fm-tab.on{background:#1b2a3f;border-color:var(--acc);color:#e8edf5}
+  .fm-list{max-height:168px;overflow-y:auto;border:1px solid var(--line);border-radius:4px;background:#0a0d12}
+  .fm-item{display:flex;align-items:center;gap:6px;padding:3px 6px;font-size:10.5px;border-bottom:1px solid #1b2027}
+  .fm-item:last-child{border-bottom:0}
+  .fm-item span.n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3cddb}
+  .fm-item span.s{color:#6f7b8c;flex:none}
+  .fm-item button{flex:none;padding:1px 5px;font-size:10px;background:#241a1a;border:1px solid #4a2b2b;
+                  color:#ff9b9b;border-radius:3px;cursor:pointer}
+  .fm-item button:hover{background:#3a1f1f}
+  .fm-empty{padding:10px 8px;font-size:11px;color:#6f7b8c;text-align:center}
+  .fm-bar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .maint-author{border-top:1px solid var(--line);padding-top:7px;font-size:10.5px;color:#6f7b8c;
+                line-height:1.6;text-align:center}
+  /* 三路推流 */
+  .push{display:flex;flex-direction:column;gap:4px}
+  .push-row{display:flex;align-items:center;gap:6px}
+  .push-row span{font-size:11px;color:#6f7b8c;flex:none;width:12px}
+  .push-row input{flex:1;min-width:0;background:#0a0d12;border:1px solid var(--line);color:var(--txt);
+                  border-radius:3px;padding:3px 6px;font-size:11px}
+  /* 调音台 */
+  .mixer{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;align-items:end;margin:2px 0 6px}
+  .ch{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+  .ch .lvl{width:100%;height:54px;background:#0a0d12;border:1px solid var(--line);border-radius:3px;
+           display:flex;align-items:flex-end;overflow:hidden;position:relative}
+  .ch .lvl i{display:block;width:100%;height:0%;background:linear-gradient(#5fe08f,#1fbf63);transition:height .12s linear}
+  .ch .lvl i.hot{background:linear-gradient(#ff8a8a,#e83030)}
+  .ch input[type=range]{width:100%;height:76px;writing-mode:vertical-lr;direction:rtl;accent-color:var(--acc)}
+  .ch b{font-size:9.5px;color:#7d8998;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        max-width:100%;flex:none;letter-spacing:-.2px}
+  .ch.pgm b{color:#ff9b9b}
+  .ch .mute{width:100%;height:15px;padding:0;font-size:9px;line-height:1;cursor:pointer;border-radius:3px;
+            border:1px solid #2a8055;background:#12351f;color:#5fe08f}
+  .ch .mute.off{border-color:#7a2b2b;background:#2a1214;color:#ff8a8a}
+  .mixer-foot{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .mixer-foot span{white-space:nowrap;flex:none}
+  .mixer-foot input[type=range]{flex:1;min-width:0;width:auto}
+  /* 本地音频文件 */
+  .afile{display:flex;flex-direction:column;gap:4px;padding:6px 0 5px;border-top:1px dashed #262d38;margin-top:3px}
+  .af-row{display:flex;align-items:center;gap:5px}
+  .af-row .lbl{font-size:10.5px;color:var(--dim);flex:none;letter-spacing:.5px}
+  .af-row select{flex:1;min-width:0;background:#0a0d12;border:1px solid var(--line);color:var(--txt);
+                 border-radius:3px;padding:3px 4px;font-size:11px}
+  .af-row .t{font-size:11px;padding:3px 6px}
+  .af-row .ti{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums;margin-left:auto}
+  .li-dot{width:7px;height:7px;border-radius:50%;background:#39404a;flex:none}
+  .li-dot.on{background:var(--pvw);box-shadow:0 0 6px var(--pvw)}
+  .li-dot.err{background:#e83030}
+  /* 推流开关 */
+  .pbtn{flex:none;width:44px;height:24px;border-radius:5px;border:1px solid #333c48;
+        background:#1b2029;color:#7d8797;font-size:11.5px;cursor:pointer}
+  .pbtn.on{background:#14331f;border-color:#2f7a48;color:#6ff0a0}
+  .pbtn.live{background:#1d3d24;border-color:#43a862;color:#8dffb4;box-shadow:0 0 6px rgba(60,200,110,.35)}
+  /* 码流监测（按钮 + 弹层：PGM 推流给控制端） */
+  .mp{position:fixed;inset:0;z-index:72;background:rgba(4,6,9,.72);
+      display:flex;align-items:center;justify-content:center}
+  .mp[hidden]{display:none!important}
+  .mp-box{width:min(940px,93vw);background:#12161c;border:1px solid #2a3240;
+      border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+  .mp-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .mprow{display:flex;gap:12px;align-items:stretch}
+  .mp-prev{flex:1 1 auto;min-width:0;position:relative;aspect-ratio:16/9;background:#05070a;
+      border:1px solid #222b37;border-radius:6px;overflow:hidden;
+      display:flex;align-items:center;justify-content:center}
+  .mp-prev img{width:100%;height:100%;object-fit:contain;display:none}
+  .mp-prev.on img{display:block}
+  .mp-prev .moff{position:absolute;font-size:12px;color:#5d6775;letter-spacing:.5px}
+  .mp-prev.on .moff{display:none}
+  .mp-side{width:290px;flex:none;display:flex;flex-direction:column;gap:8px}
+  .mp-st{font:12px/1.55 ui-monospace,monospace;color:#7d8797;background:#0c1016;
+      border:1px solid #1e2531;border-radius:6px;padding:8px 10px;min-height:56px}
+  .mp-side.on .mp-st{color:#6ff0a0}
+  .mp-side.err .mp-st{color:#ff8a7a}
+  .mp-side .mon-btn{width:100%;height:28px;font-size:12px}
+  .mp-hint{font-size:11px;color:#6f7b8c;line-height:1.6}
+  .urlrow{display:flex;align-items:center;gap:5px;margin-bottom:3px}
+  .urlrow span{font-size:11px;color:#6f7b8c;flex:none;width:12px}
+  .urlrow input{flex:1;min-width:0;background:#0a0d12;border:1px solid #222b37;color:#9fb6cd;
+      border-radius:4px;height:21px;padding:0 5px;font:10.5px/1 ui-monospace,monospace}
+  .cpbtn{flex:none;width:38px;height:21px;border-radius:4px;border:1px solid #333c48;background:#1b2029;
+      color:#9aa6b8;font-size:10.5px;cursor:pointer}
+  .cpbtn.ok{color:#6ff0a0;border-color:#2f7a48;background:#12261a}
+  /* 录制回放 */
+  .rp{position:fixed;inset:0;z-index:70;background:rgba(4,6,9,.72);
+      display:flex;align-items:center;justify-content:center}
+  .rp[hidden]{display:none!important}
+  .rp-box{width:min(1180px,94vw);height:min(720px,88vh);background:#12161c;
+      border:1px solid #2a3240;border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+  .rp-body{flex:1;display:flex;min-height:0}
+  .rp-side{width:290px;flex:none;border-right:1px solid #232b36;display:flex;flex-direction:column}
+  .rp-bar{padding:8px 10px;border-bottom:1px solid #232b36}
+  .rp-list{flex:1;overflow:auto;padding:6px}
+  .rp-item{padding:7px 108px 7px 9px;border-radius:6px;cursor:pointer;font-size:12.5px;
+      color:#c3ccda;border:1px solid transparent;margin-bottom:3px;position:relative}
+  .rp-item .dl{position:absolute;right:50px;top:50%;transform:translateY(-50%);
+      padding:2px 7px;border:1px solid #33404f;border-radius:4px;background:#151b23;
+      color:#9fb0c6;font-size:11px;text-decoration:none}
+  .rp-item .dl:hover{border-color:var(--acc);color:#fff;background:#1b2531}
+  .rp-item .del{position:absolute;right:7px;top:50%;transform:translateY(-50%);
+      padding:2px 7px;border:1px solid #4a2a2a;border-radius:4px;background:#1d1414;
+      color:#c98b8b;font-size:11px;cursor:pointer}
+  .rp-item .del:hover{border-color:#a33;color:#ffb4b4;background:#2a1717}
+  .rp-item:hover{background:#1a2029}
+  .rp-item.on{background:#17222f;border-color:#2f6ea8;color:#e8f2ff}
+  .rp-item .sz{display:block;font-size:10.5px;color:#78828f;margin-top:2px}
+  .rp-main{flex:1;display:flex;flex-direction:column;min-width:0;background:#080a0d}
+  .rp-main video{flex:1;width:100%;min-height:0;background:#000;object-fit:contain}
+  .rp-name{padding:7px 10px;font-size:12px;color:#8b95a5;border-top:1px solid #232b36}
+</style>
+</head>
+<body>
+<header>
+  <div class="sigbar" id="sigbar"></div>
+  <div class="center-title">东营市融媒体中心 作者 刘亮田</div>
+  <div class="hstat">
+    <div><span class="dot" id="d-out"></span>输出 <b id="s-out">—</b></div>
+    <div><span class="dot" id="d-rec"></span>录制 <b id="s-rec">—</b></div>
+    <div class="hx">PGM <b id="s-pgm">—</b></div>
+    <div class="hx">帧率 <b id="s-fps">—</b></div>
+    <div>CPU <b id="s-cpu">—</b></div>
+    <div>内存 <b id="s-mem">—</b></div>
+    <div id="s-clock" style="font:12.5px ui-monospace,monospace;color:#b9c4d4"></div>
+    <button class="maint-btn" id="btn-help">帮助</button>
+    <button class="maint-btn" id="btn-maint">维护</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <section class="monitors">
+      <div class="monbox">
+        <div class="mon pvw" id="mon-pvw">
+          <span class="tag" id="tag-pvw">PREVIEW</span>
+          <img id="img-pvw" alt="preview">
+          <span class="lcd" id="lcd-pvw">PVW</span>
+        </div>
+      </div>
+      <div class="monbox">
+        <div class="vside lab l"><span class="lb">L</span><div class="vscale" id="sc-pgm-l"></div><div class="vmeter"><i id="vm-pgm-l"></i></div></div>
+        <div class="mon pgm" id="mon-pgm">
+          <span class="tag" id="tag-pgm">PROGRAM</span>
+          <img id="img-pgm" alt="program">
+          <span class="lcd" id="lcd-pgm">PGM</span>
+          <span class="mutetip" id="pgm-mute">全部静音 · 勾选「跟随 PGM」或点通道开关</span>
+          <button class="listenbtn" id="btn-listen" title="在本机监听 PGM 声音">
+            <span class="bars"><i></i><i></i><i></i></span><span id="listen-txt">监听 PGM</span>
+          </button>
+        </div>
+        <div class="vside lab r"><span class="lb">R</span><div class="vmeter"><i id="vm-pgm-r"></i></div><div class="vscale rt" id="sc-pgm-r"></div></div>
+      </div>
+      <div class="strip" id="strip"></div>
+    </section>
+
+    <section class="lower">
+      <div class="card">
+        <h3>视频播放 <em>选片源即播 · 上传/扫码传片</em></h3>
+        <div id="vtr"></div>
+      </div>
+
+      <div class="card">
+        <h3>字幕 / 包装 <em>点槽位设属性 · 改动即时生效</em>
+          <button class="sub-all" id="btn-clock" style="margin-left:auto" title="画面左上角时钟键控开关">时钟 开</button>
+        </h3>
+        <div class="slots" id="slots"></div>
+      </div>
+    </section>
+  </section>
+
+  <aside>
+    <div class="hint" style="margin:0 3px 1px">单击多画面选 PVW · 双击直接切 PGM · 键盘 1–8 / 空格</div>
+
+    <div class="card">
+      <h3>转场</h3>
+      <div class="row" style="margin-bottom:5px">
+        <button class="t" data-tr="cut">CUT</button>
+        <button class="t on" data-tr="mix">MIX</button>
+        <button class="t" data-tr="dip">DIP</button>
+        <button class="t" data-tr="wipe">WIPE</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <input type="number" id="dur" value="0.8" step="0.1" min="0.1" max="5" style="width:66px">
+        <button class="t big auto" id="btn-auto" style="flex:1">AUTO ▶</button>
+        <button class="t big danger" id="btn-ftb" style="flex:1">FTB</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>输出</h3>
+      <div class="row" style="margin-bottom:6px">
+        <button class="t big" id="btn-rec">开始录制</button>
+        <button class="t big" id="btn-reconnect">重连全部</button>
+        <button class="t big" id="btn-mon">码流监测</button>
+      </div>
+      <div class="row" style="margin-bottom:6px">
+        <button class="t big" id="btn-playback">录制回放</button>
+      </div>
+      <div class="push">
+        <div class="push-row"><span>①</span><input type="text" id="rtmp0" placeholder="rtmp://ip:1935/live/streamkey"><button class="pbtn" id="pbtn0" title="开关这一路推流">推流</button></div>
+        <div class="push-row"><span>②</span><input type="text" id="rtmp1" placeholder="srt://ip:9000?mode=caller"><button class="pbtn" id="pbtn1" title="开关这一路推流">推流</button></div>
+        <div class="push-row"><span>③</span><input type="text" id="rtmp2" placeholder="rtsp://ip:8554/live/stream"><button class="pbtn" id="pbtn2" title="开关这一路推流">推流</button></div>
+      </div>
+      <div class="row" style="margin-top:5px"><button class="t" id="btn-rtmp">应用推流地址</button></div>
+      <div class="mp-hint" style="margin-top:4px">三种地址都支持：填 rtmp / srt / rtsp 任一种，按地址自动选封装（rtmp→flv，srt→mpegts，rtsp→rtsp/tcp）。</div>
+      <div class="kv" style="margin-top:6px"><span>文件</span><b id="o-file">—</b></div>
+      <div class="kv"><span>时长</span><b id="o-time">—</b></div>
+      <div class="kv"><span>推流</span><b id="o-rtmp">未配置</b></div>
+      <div class="kv"><span>编码</span><b id="o-perf">—</b></div>
+    </div>
+
+    <div class="card">
+      <h3>调音台 <em>声卡 + 8 路 + 本地音频 · 实时电平</em></h3>
+      <div class="mixer" id="mixer"></div>
+      <div class="afile">
+        <div class="af-row">
+          <span class="lbl">声卡</span>
+          <span class="li-dot" id="li-dot" title="采集状态"></span>
+          <select id="li-dev"><option value="">（未检测到声卡）</option></select>
+          <button class="lp-btn" id="li-refresh" title="重新扫描声卡">↻</button>
+        </div>
+        <div class="af-row">
+          <select id="af-sel"><option value="">（未选择音频）</option></select>
+          <button class="lp-btn" id="af-up">上传</button>
+        </div>
+        <div class="af-row">
+          <button class="t" id="af-play">▶ 播放</button>
+          <button class="t" id="af-stop">■ 停止</button>
+          <label class="chk"><input type="checkbox" id="af-loop" checked>循环</label>
+          <span class="ti" id="af-time">—</span>
+        </div>
+      </div>
+      <div class="mixer-foot">
+        <span style="font-size:10.5px;color:var(--dim)">主音量</span>
+        <input type="range" id="a-master" min="0" max="100" value="90">
+        <b id="a-val" style="font-size:10.5px;width:26px;text-align:right">90</b>
+      </div>
+      <label class="chk" title="打开：自动只让正在播出的那一路出声，切换时声音跟着走；手动动任何一路推子或开关会自动退出跟随，转成手工混音"><input type="checkbox" id="a-follow"> 音频跟随 PGM</label>
+    </div>
+  </aside>
+</main>
+
+<div class="lp" id="lp" hidden>
+  <div class="lp-h"><b id="lp-title">左上角</b><button class="lp-x" id="lp-x" title="关闭">×</button></div>
+  <textarea id="lp-text" rows="2" maxlength="80" placeholder="槽位文字"></textarea>
+  <div class="lp-img" id="lp-imgbox" hidden>
+    <div class="prev" id="lp-prev"></div>
+    <div class="lp-row"><span>图片</span><select id="lp-img"></select>
+      <button class="lp-btn" id="lp-upload">上传</button></div>
+    <div class="lp-row"><span>适配</span><select id="lp-fit">
+      <option value="full">铺满画面（可能裁切）</option>
+      <option value="contain">完整显示（留边）</option>
+      <option value="custom">自定义高度</option></select></div>
+    <div class="lp-row" id="lp-h-row" hidden><span>高度</span>
+      <input type="number" id="lp-h" min="40" max="2160" step="20"><span>px</span></div>
+  </div>
+  <div class="lp-row" id="lp-color-row"><span>字色</span><input type="color" id="lp-color" value="#ffffff">
+    <span>字号</span><input type="number" id="lp-size" min="10" max="200" step="2"><span>px</span></div>
+  <div class="lp-row" id="lp-font-row"><span>字体</span><select id="lp-font">
+    <option value="hei">黑体</option><option value="light">细黑</option>
+    <option value="song">宋体</option><option value="kai">楷体</option></select></div>
+  <div class="lp-row"><span>水平</span><input type="number" id="lp-dx" step="4"><span>px</span>
+    <span>垂直</span><input type="number" id="lp-dy" step="4"><span>px</span></div>
+  <div class="lp-ft">
+    <label class="chk"><input type="checkbox" id="lp-on"> 显示该槽位</label>
+    <label class="chk" id="lp-bg-wrap"><input type="checkbox" id="lp-bg"> 底衬</label>
+  </div>
+</div>
+
+<div class="rp" id="rp" hidden>
+  <div class="rp-box">
+    <div class="up-h"><b>录制回放</b><button class="lp-x" id="rp-x" title="关闭">×</button></div>
+    <div class="rp-body">
+      <div class="rp-side">
+        <div class="rp-bar"><button class="lp-btn" id="rp-refresh">刷新列表</button></div>
+        <div class="rp-list" id="rp-list"></div>
+      </div>
+      <div class="rp-main">
+        <video id="rp-video" controls playsinline preload="metadata"></video>
+        <div class="rp-name" id="rp-name">从左侧选择要回看的节目</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mp" id="mp" hidden>
+  <div class="mp-box">
+    <div class="up-h"><b>码流监测</b><button class="lp-x" id="mp-x" title="关闭">×</button></div>
+    <div class="mp-body">
+      <div class="mprow">
+        <div class="mp-prev" id="mp-prev">
+          <img id="mon-img" alt="">
+          <span class="moff" id="mon-off">预览未开启</span>
+        </div>
+        <div class="mp-side" id="mp-side">
+          <div class="mp-st" id="mon-st">—</div>
+          <button class="pbtn mon-btn" id="mon-btn">开启预览</button>
+          <div class="urlrow"><span>①</span><input type="text" id="live-url0" readonly><button class="cpbtn" data-cp="live-url0">复制</button></div>
+          <div class="urlrow"><span>②</span><input type="text" id="live-url1" readonly><button class="cpbtn" data-cp="live-url1">复制</button></div>
+          <div class="mp-hint">① 原码率 PGM（h264 + aac，约 3–4 Mbps）<br>② 低码率 360p（约 0.5 Mbps，外网/手机看）<br>复制地址用 VLC、OBS、播放器打开即为播出画面。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hp" id="help" hidden>
+  <div class="hp-box">
+    <div class="hp-hd">
+      <div><b>使用说明</b><span class="sub">八路直播导播系统 · 东营市融媒体中心 作者 刘亮田</span></div>
+      <button class="lp-x" id="help-x" title="关闭">×</button>
+    </div>
+    <div class="hp-body">
+      <div class="hp-nav" id="hp-nav">
+        <button data-i="0">一、界面总览</button>
+        <button data-i="1">二、信号源与画面区</button>
+        <button data-i="2">三、切换与转场</button>
+        <button data-i="3">四、字幕与键控包装</button>
+        <button data-i="4">五、视频播放（视频1/2）</button>
+        <button data-i="5">六、网络信号</button>
+        <button data-i="6">七、调音台</button>
+        <button data-i="7">八、音量监视与监听</button>
+        <button data-i="8">九、录制与回放</button>
+        <button data-i="9">十、推流（rtmp/srt/rtsp）</button>
+        <button data-i="10">十一、码流监测</button>
+        <button data-i="11">十二、手机扫码上传</button>
+        <button data-i="12">十三、维护面板</button>
+        <button data-i="13">十四、快捷键</button>
+        <button data-i="14">十五、常见问题</button>
+      </div>
+      <div class="hp-doc" id="hp-doc">
+
+        <div class="hp-warn">
+          <b>浏览器要求：请使用 Chrome（谷歌浏览器）或 Microsoft Edge，并保持最新版。</b><br>
+          <b>不要用 360 安全浏览器（含 360 极速浏览器、QQ 浏览器、搜狗浏览器等双核浏览器）。</b>
+          这类浏览器默认走 IE 兼容内核或内置较旧的 Chromium 内核，会导致界面显示不全——最常见的就是
+          <u>PGM 窗口左侧的音量柱看不见</u>，转场动画、字幕预览也可能异常。
+          如现场只能用 360，请点地址栏右侧的"闪电"图标切到<b>极速模式</b>并升级到最新版，但仍有兼容风险，正式播出请务必用 Chrome / Edge。
+        </div>
+
+        <h4 id="hp-0">一、界面总览</h4>
+        <p>这是一套纯软件的八路直播导播台：4 路 SDI 采集卡 + 2 路本地视频播放 + 2 路网络流，共 8 路信号，在局域网任何一台电脑的浏览器里打开 <code>http://服务器IP:8765</code> 就能导播，导播电脑上不用装任何软件。</p>
+        <ul>
+          <li><b>顶栏</b>：左边 8 个状态点是 8 路信号——<b>绿色</b>在线、<b>黄色</b>连接中或断流重连、<b>红色</b>故障；中间是台名；右边依次是 输出、录制、当前 PGM 源、帧率、CPU、内存、时钟，以及「帮助」「维护」两个按钮。</li>
+          <li><b>中间左侧</b>是 <b>PREVIEW（预监）</b>，<b>中间右侧</b>是 <b>PROGRAM（播出）</b>。观众只看 PROGRAM。</li>
+          <li><b>多画面</b>：PREVIEW 下方 8 个格子显示全部信号，带源名、实时帧率、网络地址。</li>
+          <li><b>右下</b>是输出卡片（录制、推流、回放）与调音台；<b>下方</b>是视频播放、字幕包装卡片。</li>
+          <li>界面每秒自动刷新状态，不需要手动刷新页面（改过程序版本后再刷新一次即可）。</li>
+        </ul>
+
+        <h4 id="hp-1">二、信号源与画面区</h4>
+        <p>8 路固定为：<b>SDI1–SDI4</b>（采集卡）、<b>视频1/视频2</b>（本地播放）、<b>网络1/网络2</b>（IP 流）。</p>
+        <ul>
+          <li><b>单击</b>多画面里任意一格 → 该路进 <b>PREVIEW</b> 预监，先看不播，用于检查构图、找切入时机。</li>
+          <li><b>双击</b>任意一格 → 立即 <b>CUT 硬切</b>到 PROGRAM，一秒不等。</li>
+          <li>PREVIEW / PROGRAM 画面右下角标着当前源名，PGM 画面左下角是「监听 PGM」按钮（见第八节）。</li>
+          <li>某路断流时，该格会显示错误提示、状态点变黄或红，系统会自己按间隔重连；也可以点「重连全部」强制重来一次。</li>
+        </ul>
+
+        <h4 id="hp-2">三、切换与转场</h4>
+        <p>右侧「转场」卡片决定预监切到播出时用什么方式：</p>
+        <table>
+          <tr><th>CUT</th><td>硬切，瞬间完成，适合新闻口播、快节奏串联。</td></tr>
+          <tr><th>MIX</th><td>叠化，两个画面交叉溶解，最常用。</td></tr>
+          <tr><th>DIP</th><td>先淡到中间色再淡出，适合段落之间。</td></tr>
+          <tr><th>WIPE</th><td>划像，画面被推开/扫过。</td></tr>
+        </table>
+        <ul>
+          <li>下面的数字框是<b>转场时长</b>（秒），默认 0.8，可填 0.3–3 之间。</li>
+          <li>选好转场方式后，按 <b>空格或回车</b>（或点 <em>AUTO ▶</em>）就按设定时长完成一次转场；按 <b>CUT</b> 则忽略时长直接硬切。</li>
+          <li><b>FTB</b>（Fade to Black）是淡入黑场：直播开始前、结束后、出事故时用，再点一次淡出。开了 FTB 时 PGM 是黑场，但录制与推流不中断。</li>
+        </ul>
+
+        <h4 id="hp-3">四、字幕与键控包装</h4>
+        <p>字幕区共 <b>9 个槽位</b>，位置固定排布，便于熟手盲操作：</p>
+        <table>
+          <tr><th>第一行</th><td>左上角 · 右上角 · 台标</td></tr>
+          <tr><th>第二行</th><td>左下角 · 右下角 · 全屏 1</td></tr>
+          <tr><th>第三行</th><td>中上 · 中下 · 全屏 2</td></tr>
+        </table>
+        <ul>
+          <li><b>每个槽位各自独立</b>：卡片右侧的复选框控制"这一条显不显示"，不影响其他槽位。</li>
+          <li><b>齿轮按钮</b>打开属性：文字内容、颜色、字号、字体、水平/垂直偏移、底衬开关。改完立即生效，不用切画面。</li>
+          <li><b>▲ / ▼</b> 是"字幕上 / 字幕下"，每点一次整条上下挪一点（像素级微调），用来避开画面里的台标、角标或人脸。</li>
+          <li><b>台标、全屏 1、全屏 2 是图片槽</b>：属性里点图片区域会进入选图，可以从服务器已有图片里挑，也可以「上传」（本机电脑上的图直接传上去）或「扫码」（手机拍照/相册里的图传上去）。默认居中显示、不拉伸变形。</li>
+          <li>「时钟」按钮控制右上角时间码是否叠加在画面上。</li>
+          <li class="tip">字幕是叠加在 PGM 上的，切信号源时字幕不会掉；全部槽位都不勾选时画面干净无包装。</li>
+        </ul>
+
+        <h4 id="hp-4">五、视频播放（视频1 / 视频2）</h4>
+        <p>两路播放器用于播节目片、宣传片、垫播素材。卡片上会显示片名、时长、当前位置和状态（待机首帧 / 播放中 / 已暂停 / 已预载）。</p>
+        <ul>
+          <li><b>选片源</b>：下拉框列出服务器上已有的视频文件；也可以点「上传」从本机选文件传到服务器，或点「扫码」用手机传。</li>
+          <li><b>选中即出首帧</b>：选完文件后这一格立刻变成该片第一帧，停在待机状态，方便先确认片头对不对。</li>
+          <li><b>预载</b>：选片后系统自动把文件读进内存盘，状态里出现"· 已预载"，之后起播几乎是瞬间（实测 0.3 秒出画）。</li>
+          <li><b>播放节奏</b>：只有切上 PGM 才真正开始播，而且从第一帧起播；只放到 PREVIEW 不会走带。播完自动回到第一帧待机，等下一条。</li>
+          <li><b>按钮</b>：▶/⏸ 播放与暂停（暂停时画面冻结、声音一起停）；「重播」从头再放；「■ 停止」回到第一帧待机。</li>
+        </ul>
+
+        <h4 id="hp-5">六、网络信号</h4>
+        <p>网络1 / 网络2 用于接 IP 摄像机、编码器、另一台机器的推流、HLS 直播源等。</p>
+        <ul>
+          <li>地址输入框就在多画面里该路画面的<b>底边</b>，填完按回车或点「重连全部」生效，不用重启服务。</li>
+          <li>支持 <code>rtsp://</code>、<code>rtmp://</code>、<code>http://…flv</code>、<code>http://…m3u8</code>、<code>srt://</code>。</li>
+          <li>画面右下角显示该路实时帧率，正常应与源一致（25/30/50/60）；掉到个位数说明源不稳或带宽不够。</li>
+        </ul>
+
+        <h4 id="hp-6">七、调音台</h4>
+        <p>右侧调音台 10 路，从左到右：<b>声卡</b>（USB 声卡，一般接现场调音台）→ <b>SDI1–SDI4</b> → <b>VTR1 / VTR2</b>（视频1/2）→ <b>NET1 / NET2</b>（网络1/2）→ <b>文件</b>（本地音频）。</p>
+        <ul>
+          <li><b>推子</b>：每路一根，控制这一路的增益；改完即时生效。</li>
+          <li><b>每路开关</b>：推子下方的灯，<b>绿=这一路开</b>，<b>红=静音</b>。点击切换。</li>
+          <li><b>跟随 PGM</b>：勾上后，只有当前在播的那一路声音出去，其他路自动静音，切画面时声音跟着走（最常用，适合一人多机位）。<b>不勾时全部静音</b>，需要哪路就手动把哪路打开——适合自己混音、加现场声的时候。</li>
+          <li><b>文件路</b>：可从服务器音频库里选歌/垫乐，也可以「上传」本机音频或「扫码」传手机里的音频；有 ▶ 播放、■ 停止、循环开关和进度。适合片头音乐、垫场音乐、应急补白。</li>
+          <li><b>主音量</b>：最下面一根总推子，管最终出去的整体电平。</li>
+          <li>开机默认：声卡那一路开，其余全部静音，符合"先确认现场声，再逐步开其他"的操作习惯。</li>
+        </ul>
+
+        <h4 id="hp-7">八、音量监视与监听</h4>
+        <ul>
+          <li>PGM 画面<b>左右两侧各一条音量柱</b>，分别指示左、右声道的播出电平；柱上有 dB 刻度（顶 0，底 −60）。</li>
+          <li>颜色按广电习惯：<b>−20 dB 以下绿色</b>（正常）、<b>−20 至 −9 dB 黄色</b>（接近峰值）、<b>−9 dB 以上红色</b>（过载，要拉推子）。</li>
+          <li>语言类节目建议峰值在黄区、少进红区；音乐类可以到 −6 左右。</li>
+          <li><b>监听 PGM</b>：点 PGM 画面左下角那个按钮，导播电脑/手机浏览器就能听到实际播出的声音，再点一次关闭。多台控制端可以同时听，服务端只编码一路，几乎不额外占 CPU。</li>
+          <li class="tip">没有声音先查两处：调音台各路开关是否打开、以及"跟随 PGM"勾选状态下当前 PGM 那路是否有信号。</li>
+        </ul>
+
+        <h4 id="hp-8">九、录制与回放</h4>
+        <ul>
+          <li><b>开始录制</b>：点一下开始，按钮变「停止录制」，顶栏录制灯变红。开机<b>不会自动录制</b>，必须手动点，避免占满磁盘。</li>
+          <li>录制的是 PGM 成品（含字幕、台标、转场），与推流互不影响：推流断了照录，录制停了照推。</li>
+          <li>录制文件保存在服务器的 <code>recordings</code> 目录，文件名带日期时间。</li>
+          <li><b>录制回放</b>：点「录制回放」打开面板，左侧是已录片段列表（按时间倒序），点一条右侧直接在线播放；每条后面有<b>下载</b>（存到本机）和<b>删除</b>（清掉这一段，慎用）。</li>
+        </ul>
+
+        <h4 id="hp-9">十、推流（rtmp / srt / rtsp）</h4>
+        <p>输出卡片里有三路推流地址框，可同时推给三个不同的平台/服务器。每路地址框右边有独立的「推流」开关，改地址后点「应用推流地址」热生效，不用重启，也不影响录制和另外两路。</p>
+        <p>三种协议都支持，<b>按地址前缀自动识别封装</b>，填哪个框都行：</p>
+        <table>
+          <tr><th>RTMP</th><td><code>rtmp://192.168.20.100:1935/live/streamkey</code><br>最常见的平台/服务器推流方式。</td></tr>
+          <tr><th>SRT</th><td><code>srt://192.168.20.100:9000?mode=caller</code><br>弱网穿透好、延迟低。对端起 listener，本机用 caller 去连；要加密可加 <code>&amp;passphrase=xxx&amp;pbkeylen=16</code>。</td></tr>
+          <tr><th>RTSP</th><td><code>rtsp://192.168.20.100:8554/live/stream</code><br>对端必须是接受推流（ANNOUNCE/RECORD）的服务器，如 mediamtx、SRS；只能播放的摄像头/NVR 不能作为推流目标。</td></tr>
+        </table>
+        <p class="tip">推流走本机中继，主编码器只吐一份流，三路各自独立进程取流，所以开关、改地址都不会打断录制或另外两路。</p>
+
+        <h4 id="hp-10">十一、码流监测</h4>
+        <p>点「开始录制」这一行的<b>「码流监测」</b>按钮，弹出监测面板（不占常驻界面空间）：</p>
+        <ul>
+          <li><b>预览窗</b>：显示当前 PGM 画面的低帧率小样，用来确认这路流是活的。只有面板打开时才拉流，关掉立即断开。</li>
+          <li><b>两条地址</b>：① 原码率 PGM（H.264 + AAC，约 3–4 Mbps，画面与观众看到的一致）；② 低码率 360p（约 0.5 Mbps，手机或窄带链路更稳）。</li>
+          <li>点「复制」，粘到 VLC / OBS / ffplay / 手机播放器打开即可看播出画面。地址里带一次性令牌，播放器不用输账号密码。</li>
+          <li>「开启预览 / 停止预览」控制服务端是否为此生成预览流，平时关着更省资源。</li>
+          <li class="tip">这是"把 PGM 推给控制端看"，不是去拉外部地址。要拉外部流请用第六节的网络信号。</li>
+        </ul>
+
+        <h4 id="hp-11">十二、手机扫码上传</h4>
+        <p>字幕图片、视频片源、音频文件三类素材都支持三条上传途径：</p>
+        <ol>
+          <li><b>服务器已有文件</b>：直接在下拉框里选，最快。</li>
+          <li><b>上传</b>：从导播电脑本地选文件，直接传到服务器。</li>
+          <li><b>扫码</b>：界面弹出二维码，用手机扫一下，在手机上选照片/视频/录音上传，适合现场用手机拍完立刻上屏。</li>
+        </ol>
+        <ul>
+          <li>手机要和导播服务器在<b>同一局域网</b>（连同一个 Wi-Fi 或交换机），否则扫开打不开。</li>
+          <li>二维码里带一次性令牌，手机打开就能传，不用登录、也不用装 App；令牌只能上传，不能操作导播台。</li>
+          <li>上传完成后列表会自动刷新，直接在对应槽位选中即可使用。</li>
+        </ul>
+
+        <h4 id="hp-12">十三、维护面板</h4>
+        <p>右上角「维护」按钮，给值班技术人员用：</p>
+        <ul>
+          <li><b>重启服务</b>：整机导播程序重启，约 8–20 秒恢复，期间画面会中断，非必要不用。</li>
+          <li><b>重连信号</b>：让 8 路信号全部重新连接，采集卡掉线、网络流卡住时优先点这个。</li>
+          <li><b>清空上传图</b>：清理不再使用的上传图片，释放空间。</li>
+          <li><b>状态总览</b>：查看各路线程、录制、推流的运行状况。</li>
+          <li><b>账号密码</b>：修改登录用户名和密码（要输原密码）。改完关掉页面重开，用新密码登录。</li>
+          <li><b>素材文件管理</b>：服务器上分 字幕 / 音频 / 视频 三个文件夹，可以批量上传、也可以删除不再用的素材，界面里的下拉列表会同步更新。</li>
+          <li>面板最下方是软件作者信息。</li>
+        </ul>
+
+        <h4 id="hp-13">十四、快捷键</h4>
+        <table>
+          <tr><th>1 – 8</th><td>把第 1–8 路选进 PREVIEW 预监</td></tr>
+          <tr><th>空格 / 回车</th><td>把当前 PREVIEW 按设定转场切到 PROGRAM</td></tr>
+          <tr><th>A</th><td>自动转场（AUTO）</td></tr>
+          <tr><th>B</th><td>淡入 / 淡出黑场（FTB）</td></tr>
+          <tr><th>Esc</th><td>关闭字幕属性等弹出面板</td></tr>
+        </table>
+        <p class="tip">在输入框里打字时快捷键不生效，避免误切。</p>
+
+        <h4 id="hp-14">十五、常见问题</h4>
+        <ul>
+          <li><b>某一路黑屏 / 无画面</b>：看该路帧率是否为 0。SDI 检查线缆和采集卡；网络流检查地址、对端是否在线；点「重连全部」。</li>
+          <li><b>没有声音</b>：先看调音台各路开关（绿=开）；再确认"跟随 PGM"是否勾选、当前 PGM 那路有没有电平；最后点「监听 PGM」听一下服务端出去的声音。</li>
+          <li><b>音量柱不动</b>：全静音时本来不动；若已开某路仍不动，检查该路源是否真有音频（有些采集卡需要设音频设备）。</li>
+          <li><b>切了转场没反应</b>：确认选中的是 MIX/DIP/WIPE 而不是 CUT；确认按的是 AUTO 或空格；旧版本浏览器缓存问题按 Ctrl+F5 强刷。</li>
+          <li><b>推流失败</b>：核对地址协议与端口、streamkey；RTMP 确认平台未拒绝；SRT 确认对端 listener 已开；RTSP 确认对端支持接收推流；点该路「推流」开关重连一次。</li>
+          <li><b>扫码页面打不开</b>：手机和服务器不在同一网段，或服务器防火墙挡了端口；也可能服务器 IP 变了，换网络后重新生成二维码。</li>
+          <li><b>画面卡顿、CPU 偏高</b>：同时开着多路预览/多端监听会吃 CPU；关掉不用的预览、降低推流路数；4 路 SDI 的 1080p 解码本身就是主要开销。</li>
+          <li><b>录制文件找不到</b>：在「录制回放」里看，或到服务器 <code>recordings</code> 目录取；回放面板里可以直接下载到本机。</li>
+        </ul>
+        <hr>
+        <p class="tip">八路直播导播系统 · 东营市融媒体中心 作者 刘亮田｜135054666316 ｜ dytv@163.com</p>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="maint" id="maint" hidden>
+  <div class="up-h"><b>维护</b><button class="lp-x" id="maint-x">×</button></div>
+  <div class="maint-grid">
+    <button class="t" data-act="restart">重启服务</button>
+    <button class="t" data-act="reconnect">重连信号</button>
+    <button class="t" data-act="clean_uploads">清空上传图</button>
+    <button class="t" data-act="status">状态总览</button>
+  </div>
+  <div class="maint-info" id="maint-info">点左侧按钮执行；重启约 8 秒后恢复。</div>
+  <div class="maint-sec">
+    <div class="maint-h">登录账号密码</div>
+    <label>用户名<input id="au-user" placeholder="admin" autocomplete="username"></label>
+    <label>原密码<input id="au-old" type="password" autocomplete="current-password"></label>
+    <label>新密码<input id="au-new" type="password" autocomplete="new-password" placeholder="至少 4 位"></label>
+    <label>确认新<input id="au-new2" type="password" autocomplete="new-password"></label>
+    <button class="t" id="au-save">保存账号密码</button>
+    <div class="maint-info" id="au-msg">改完请关闭页面重开，用新账号重新登录。</div>
+  </div>
+  <div class="maint-sec">
+    <div class="maint-h">素材文件管理</div>
+    <div class="fm-tabs">
+      <button class="fm-tab on" data-k="img">字幕图片</button>
+      <button class="fm-tab" data-k="audio">音频</button>
+      <button class="fm-tab" data-k="video">视频</button>
+    </div>
+    <div class="fm-list" id="fm-list"><div class="fm-empty">读取中…</div></div>
+    <div class="fm-bar">
+      <button class="t" id="fm-up">批量上传</button>
+      <button class="t" id="fm-refresh">刷新</button>
+    </div>
+    <div class="maint-info" id="fm-msg"></div>
+    <input type="file" id="fm-file" multiple hidden>
+  </div>
+  <div class="maint-author">
+    <div>东营市融媒体中心　刘亮田</div>
+    <div>135054666316</div>
+    <div>dytv@163.com</div>
+  </div>
+</div>
+
+<div class="up" id="up" hidden>
+  <div class="up-h"><b id="up-title">上传图片</b><button class="lp-x" id="up-x" title="关闭">×</button></div>
+  <img class="up-qr" id="up-qr" alt="扫码上传">
+  <div class="up-tip" id="up-tip">手机扫码后拍照或选图，上传成功会自动设为本槽位图片。</div>
+  <input type="file" id="up-file" accept="image/*" hidden>
+  <button class="lp-btn" id="up-pick">从本机选择图片</button>
+  <div class="up-msg" id="up-msg"></div>
+</div>
+<input type="file" id="slot-file" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+<script>
+/* ===== 字幕槽位属性面板（固定页面左下角，便于对着画面看效果） ===== */
+const $ = id => document.getElementById(id);
+let state = null, built = false;
+
+/* 音量柱按 dB 刻度显示：-60dB 底 → 0dB 顶，线性电平先转 dB 再换成百分比 */
+const DB_STEPS = [0, -6, -12, -18, -24, -36, -48, -60];
+const dbPct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+function buildScales(){
+  document.querySelectorAll(".vscale").forEach(el=>{
+    if(el.dataset.done) return;
+    el.dataset.done = "1";
+    el.innerHTML = DB_STEPS.map((db, k)=>{
+      const cls = k === 0 ? " top" : (k === DB_STEPS.length - 1 ? " bot" : "");
+      return `<b class="${cls.trim()}" style="bottom:${dbPct(db)}%">${db}</b>`;
+    }).join("");
+  });
+}
+function setMeter(el, v){
+  if(!el) return;
+  const db = v > 0.001 ? 20 * Math.log10(v) : -60;
+  const h = Math.round(dbPct(db));
+  if(el.dataset.h !== String(h)){
+    el.dataset.h = String(h);
+    el.style.clipPath = `inset(${100 - h}% 0 0 0)`;
+  }
+}
+
+function bindStream(img, url){
+  const load = () => { img.src = url + "?v=" + Date.now(); };
+  img.onerror = () => setTimeout(load, 1500);
+  load();
+}
+bindStream($("img-pgm"), "/stream/pgm.mjpg");
+bindStream($("img-pvw"), "/stream/pvw.mjpg");
+
+async function cmd(path, body){
+  try{
+    const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(body||{})});
+    const j = await r.json();
+    if(j && j.ok) render(j);
+  }catch(e){}
+}
+
+/* ---------- 字幕槽位 + 属性面板 ---------- */
+const SLOT_DEFS = [["TL","左上角"],["TR","右上角"],["LOGO","台标"],
+                   ["BL","左下角"],["BR","右下角"],["FS1","全屏 1"],
+                   ["MT","中上"],["MC","中下"],["FS2","全屏 2"]];
+const IMG_SLOTS = ["FS1", "FS2", "LOGO"];   // 这三个槽位直接吃图片
+let curSlot = null;
+
+$("slots").innerHTML = SLOT_DEFS.map(([k,l]) =>
+  `<div class="slot" data-slot="${k}"><i></i><b>${l}</b><span>空</span>
+     <div class="gear" title="属性设置">⚙</div>
+     <div class="eye" title="显示 / 隐藏这条">●</div>
+     <div class="ud"><button data-d="-1" title="字幕上移 20px">▲</button>
+     <button data-d="1" title="字幕下移 20px">▼</button></div></div>`).join("");
+document.querySelectorAll(".slot").forEach(el => {
+  el.onclick = (ev) => {
+    if(ev.target.closest(".ud")) return;
+    // 每条字幕自己的显示 / 隐藏开关
+    if(ev.target.closest(".eye")){
+      const d = (state && state.layers && state.layers[el.dataset.slot]) || {};
+      cmd("/api/layer", {slot: el.dataset.slot, on: !d.on});
+      return;
+    }
+    if(ev.target.closest(".gear")){ openPanel(el.dataset.slot); return; }
+    // 图片槽：点一下直接选图
+    if(IMG_SLOTS.includes(el.dataset.slot)){ pickSlotImage(el.dataset.slot); return; }
+    openPanel(el.dataset.slot);
+  };
+  el.querySelectorAll(".ud button").forEach(b => {
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      nudge(el.dataset.slot, +b.dataset.d);
+    };
+  });
+});
+
+/* 字幕上 / 字幕下：每次移动 20px，未开启的槽位顺手点亮 */
+let layerQueue = Promise.resolve();   // 串行发送，避免连点请求乱序覆盖
+function nudge(slot, dir){
+  const L = (state && state.layers) ? state.layers[slot] : null;
+  const d = L || {};
+  const dy = (d.dy || 0) + dir * 20;
+  if(L) L.dy = dy;                 // 先本地累加，连点才不会丢步
+  const payload = {slot, dy, on: true, img: d.img || undefined,
+                   text: d.img ? undefined : (d.text || undefined)};
+  layerQueue = layerQueue.then(() => cmd("/api/layer", payload)).catch(() => {});
+}
+
+/* 图片槽（全屏 1/2、台标）：点槽位直接选文件，选完立刻上屏 */
+let pickTarget = "";
+function pickSlotImage(slot){
+  pickTarget = slot;
+  $("slot-file").value = "";
+  $("slot-file").click();
+}
+$("slot-file").onchange = async () => {
+  const file = $("slot-file").files[0];
+  if(!file || !pickTarget) return;
+  const slot = pickTarget;
+  try{
+    const data = await shrinkImage(file, 1920);
+    const r = await fetch("/api/upload", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name:file.name, data})});
+    const j = await r.json();
+    if(!j || !j.ok){ alert("上传失败：" + ((j && j.error) || "未知错误")); return; }
+    // 全屏图整幅居中显示；台标按高度缩放贴右上
+    await cmd("/api/layer", {slot, img:j.path, on:true, fit: slot === "LOGO" ? "custom" : "contain"});
+    if(curSlot === slot) fillPanel((state && state.layers && state.layers[slot]) || {});
+  }catch(e){
+    alert("图片处理失败：" + e.message);
+  }finally{
+    $("slot-file").value = "";
+    pickTarget = "";
+  }
+};
+
+function openPanel(slot){
+  curSlot = slot;
+  document.querySelectorAll(".slot").forEach(el => el.classList.toggle("sel", el.dataset.slot===slot));
+  const d = (state && state.layers && state.layers[slot]) || {};
+  $("lp-title").textContent = d.label || slot;
+  fillPanel(d);
+  $("lp").hidden = false;
+  if(!isImgSlot()) $("lp-text").focus();
+}
+function closePanel(){
+  curSlot = null;
+  $("lp").hidden = true;
+  const hp = $("help");
+  if(hp && !hp.hidden) hp.hidden = true;
+  if(typeof closeUpload === "function") closeUpload();
+  document.querySelectorAll(".slot").forEach(el => el.classList.remove("sel"));
+}
+function hexOf(c){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c||"").trim());
+  return m ? "#"+m[1].toLowerCase() : "#ffffff";
+}
+function isImgSlot(){ return IMG_SLOTS.includes(curSlot); }
+function fillPanel(d){
+  $("lp-text").value = d.text || "";
+  $("lp-color").value = hexOf(d.color);
+  $("lp-size").value = d.size || 34;
+  $("lp-font").value = d.font || "hei";
+  $("lp-dx").value = d.dx || 0;
+  $("lp-dy").value = d.dy || 0;
+  $("lp-on").checked = !!d.on;
+  $("lp-bg").checked = d.bg !== false;
+  const imgSlot = isImgSlot();
+  $("lp-imgbox").hidden = !imgSlot;
+  $("lp-text").hidden = imgSlot;
+  $("lp-color-row").hidden = imgSlot;
+  $("lp-font-row").hidden = imgSlot;
+  $("lp-bg-wrap").style.display = (curSlot === "LOGO" || imgSlot) ? "none" : "";
+  if(imgSlot){
+    const isLogo = curSlot === "LOGO";
+    $("lp-fit").parentElement.hidden = isLogo;
+    $("lp-fit").value = isLogo ? "custom" : (d.fit || "contain");
+    $("lp-h-row").hidden = isLogo ? false : ($("lp-fit").value !== "custom");
+    $("lp-h").value = isLogo ? (d.size || 60) : (d.size || 360);
+    loadImgs(d.img || "");
+    $("lp-prev").style.backgroundImage = d.img ? `url(/${d.img})` : "none";
+  }
+}
+function renderSlots(L){
+  if(!L) return;
+  document.querySelectorAll(".slot").forEach(el=>{
+    const d = L[el.dataset.slot] || {};
+    el.classList.toggle("on", !!d.on);
+    const eye = el.querySelector(".eye");
+    if(eye){
+      eye.classList.toggle("on", !!d.on);
+      eye.title = d.on ? "已显示 · 点一下隐藏" : "已隐藏 · 点一下显示";
+    }
+    const txt = String(d.text||"").trim();
+    const imgName = String(d.img||"").split("/").pop().replace(/^\d+_\d+_/, "");
+    el.querySelector("span").textContent = IMG_SLOTS.includes(el.dataset.slot)
+      ? (imgName || "点击选图")
+      : (txt || "空");
+  });
+  if(curSlot && L[curSlot]) $("lp-on").checked = !!L[curSlot].on;
+}
+function pushLayer(patch){
+  if(!curSlot) return;
+  cmd("/api/layer", Object.assign({slot:curSlot}, patch));
+}
+$("lp-x").onclick = closePanel;
+$("lp-text").onchange = () => {
+  const v = $("lp-text").value;
+  pushLayer({text:v, on: v.trim() ? true : $("lp-on").checked});
+};
+$("lp-color").oninput = () => pushLayer({color:$("lp-color").value});
+$("lp-size").onchange = () => pushLayer({size:+$("lp-size").value || 34});
+$("lp-font").onchange = () => pushLayer({font:$("lp-font").value});
+$("lp-dx").onchange = () => pushLayer({dx:+$("lp-dx").value || 0});
+$("lp-dy").onchange = () => pushLayer({dy:+$("lp-dy").value || 0});
+$("lp-on").onchange = () => pushLayer({on:$("lp-on").checked});
+$("lp-bg").onchange = () => pushLayer({bg:$("lp-bg").checked});
+
+/* ---------- 全屏槽位：图片选择 / 上传（含手机扫码） ---------- */
+let upWatcher = null, upKnown = new Set(), upMode = "image", upVtr = null;
+
+async function fetchUploads(){
+  try{
+    const r = await fetch("/api/uploads", {cache:"no-store"});
+    const j = await r.json();
+    return (j && j.files) || [];
+  }catch(e){ return []; }
+}
+async function fetchAudios(){
+  try{
+    const r = await fetch("/api/audios", {cache:"no-store"});
+    const j = await r.json();
+    return (j && j.files) || [];
+  }catch(e){ return []; }
+}
+async function loadAudios(selected){
+  const files = await fetchAudios();
+  const sel = $("af-sel");
+  const cur = selected !== undefined ? selected : sel.value;
+  sel.innerHTML = `<option value="">（未选择音频）</option>` + files.map(f =>
+    `<option value="${f.path}">${f.name.replace(/^\d+_\d+_/,"")}</option>`).join("");
+  sel.value = files.some(f => f.path === cur) ? cur : "";
+}
+async function loadImgs(selected){
+  const files = await fetchUploads();
+  const sel = $("lp-img");
+  sel.innerHTML = `<option value="">（未选择）</option>` + files.map(f =>
+    `<option value="${f.path}">${f.name.replace(/^\d+_\d+_/,"")}</option>`).join("");
+  sel.value = files.some(f => f.path === selected) ? selected : "";
+}
+$("lp-img").onchange = () => {
+  const v = $("lp-img").value;
+  $("lp-prev").style.backgroundImage = v ? `url(/${v})` : "none";
+  pushLayer({img:v, on: !!v});
+};
+$("lp-fit").onchange = () => {
+  $("lp-h-row").hidden = $("lp-fit").value !== "custom";
+  pushLayer({fit:$("lp-fit").value});
+};
+$("lp-h").onchange = () => pushLayer({size:+$("lp-h").value || 360, fit:"custom"});
+
+/* ---------- 轻提示（本机上传进度等，不弹二维码面板） ---------- */
+let toastTimer = null;
+function toast(txt, ms){
+  const el = $("toast");
+  if(!el) return;
+  el.textContent = txt;
+  el.classList.add("on");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("on"), ms || 3200);
+}
+function toastHide(){
+  const el = $("toast");
+  if(el) el.classList.remove("on");
+  if(toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+}
+/* 面板开着就写面板，面板没开就浮在页面底部 */
+function upNote(txt, ms){
+  $("up-msg").textContent = txt;
+  if($("up").hidden) toast(txt, ms);
+}
+
+/* 视频卡「上传」：直接调本机文件选择，不弹扫码面板 */
+function pickVideoLocal(i){
+  upMode = "video"; upVtr = i;
+  const f = $("up-file");
+  f.accept = "video/*,.mp4,.mov,.mkv,.m4v,.ts";
+  f.value = "";
+  f.click();
+}
+
+function openUpload(mode, vtrIndex){
+  upMode = mode || "image";
+  upVtr = (vtrIndex === undefined || vtrIndex === null) ? null : +vtrIndex;
+  const audio = upMode === "audio", video = upMode === "video";
+  $("up-title").textContent = audio ? "上传音频" : video ? "上传视频" : "上传图片";
+  $("up-tip").textContent = audio
+    ? "手机扫码后从文件里选 mp3 / wav（上限 60MB），传完在调音台下拉里选。"
+    : video
+      ? (upVtr === null
+          ? "手机扫码后从相册或文件里选视频，传完在视频播放器的片源下拉里选。"
+          : `手机扫码后从相册或文件里选视频（上限 3GB），传完自动切到视频${upVtr + 1} 播放。`)
+      : "手机扫码后拍照或选图，上传成功会自动设为本槽位图片。";
+  $("up-pick").textContent = audio ? "从本机选择音频" : video ? "从本机选择视频" : "从本机选择图片";
+  $("up-file").accept = audio ? "audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"
+    : video ? "video/*,.mp4,.mov,.mkv,.m4v,.ts" : "image/*";
+  $("up").hidden = false;
+  const target = video && upVtr !== null ? "/u?vtr=" + upVtr : "/u";
+  $("up-qr").src = "/qr.png?u=" + encodeURIComponent(target) + "&t=" + Date.now();
+  $("up-msg").textContent = "等待手机上传…";
+  watchNewUpload();
+}
+function closeUpload(){
+  $("up").hidden = true;
+  if(upWatcher){ clearInterval(upWatcher); upWatcher = null; }
+}
+async function fetchVideos(){
+  try{
+    const r = await fetch("/api/videos", {cache:"no-store", signal: AbortSignal.timeout(8000)});
+    const j = await r.json();
+    return j.files || [];
+  }catch(e){ return []; }
+}
+async function watchNewUpload(){
+  const grab = () => upMode === "audio" ? fetchAudios()
+                   : upMode === "video" ? fetchVideos() : fetchUploads();
+  const list = await grab();
+  upKnown = new Set(list.map(f => f.path));
+  if(upWatcher) clearInterval(upWatcher);
+  upWatcher = setInterval(async () => {
+    const now = await grab();
+    const fresh = now.find(f => !upKnown.has(f.path));
+    if(fresh){
+      upKnown.add(fresh.path);
+      $("up-msg").textContent = "已收到：" + fresh.name;
+      if(upMode === "audio"){
+        await loadAudios(fresh.path);
+        $("af-sel").value = fresh.path;
+        cmd("/api/afile", {action:"load", path:fresh.path});
+      }else if(upMode === "video"){
+        await loadVideos();
+        if(upVtr !== null) await applyVtrFile(upVtr, fresh.path);
+      }else{
+        await loadImgs(fresh.path);
+        $("lp-img").value = fresh.path;
+        $("lp-prev").style.backgroundImage = `url(/${fresh.path})`;
+        pushLayer({img:fresh.path, on:true});
+      }
+      clearInterval(upWatcher); upWatcher = null;
+      setTimeout(closeUpload, 900);
+    }
+  }, 2500);
+}
+$("lp-upload").onclick = () => openUpload("image");
+$("af-up").onclick = () => openUpload("audio");
+$("up-x").onclick = closeUpload;
+$("up-pick").onclick = () => $("up-file").click();
+
+function shrinkImage(file, max){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL("image/jpeg", 0.92));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("图片无法读取")); };
+    img.src = url;
+  });
+}
+$("up-file").onchange = async () => {
+  const file = $("up-file").files[0];
+  if(!file) return;
+  try{
+    if(upMode === "video"){
+      if(file.size > 3 * 1024 * 1024 * 1024){ upNote("文件过大（上限 3GB）", 5000); return; }
+      upNote("上传中 0%…", 600000);
+      const j = await uploadVideo(file, pct => {
+        upNote(`上传中 ${pct}%（${(file.size / 1048576).toFixed(1)}MB）`, 600000);
+      });
+      if(j && j.ok){
+        await loadVideos();
+        if(upVtr !== null){ await applyVtrFile(upVtr, j.path); }
+        upNote("上传完成" + (upVtr !== null ? "，已切到视频" + (upVtr + 1) : ""), 4000);
+        setTimeout(closeUpload, 700);
+      }else{
+        upNote("失败：" + ((j && j.error) || "未知错误"), 6000);
+      }
+      return;
+    }
+    if(upMode === "audio"){
+      if(file.size > 60 * 1024 * 1024){ $("up-msg").textContent = "文件过大（上限 60MB）"; return; }
+      $("up-msg").textContent = "上传中… " + (file.size / 1048576).toFixed(1) + "MB";
+      const r = await fetch("/api/upload_audio", {method:"POST",
+        headers:{"Content-Type":"application/octet-stream", "X-Filename":encodeURIComponent(file.name)},
+        body:file});
+      const j = await r.json();
+      if(j && j.ok){
+        $("up-msg").textContent = "上传成功";
+        await loadAudios(j.path);
+        $("af-sel").value = j.path;
+        await cmd("/api/afile", {action:"load", path:j.path});
+        setTimeout(closeUpload, 700);
+      } else {
+        $("up-msg").textContent = "失败：" + ((j && j.error) || "未知错误");
+      }
+      return;
+    }
+    $("up-msg").textContent = "处理中…";
+    const data = await shrinkImage(file, 1920);
+    $("up-msg").textContent = "上传中…";
+    const r = await fetch("/api/upload", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name:file.name, data})});
+    const j = await r.json();
+    if(j && j.ok){
+      $("up-msg").textContent = "上传成功";
+      await loadImgs(j.path);
+      $("lp-img").value = j.path;
+      $("lp-prev").style.backgroundImage = `url(/${j.path})`;
+      pushLayer({img:j.path, on:true});
+      setTimeout(closeUpload, 700);
+    } else {
+      $("up-msg").textContent = "失败：" + ((j && j.error) || "未知错误");
+    }
+  }catch(e){
+    $("up-msg").textContent = "失败：" + e.message;
+  }finally{
+    $("up-file").value = "";
+  }
+};
+
+const NET_KINDS = ["rtsp","rtmp","http","https","srt","udp","network"];
+
+function buildNetbar(srcs){
+  const strip = $("strip");
+  if(!strip) return;
+  srcs.forEach((s,i)=>{
+    if(!NET_KINDS.includes((s.kind||"").toLowerCase())) return;
+    const t = $("tile"+i);
+    if(!t || $("nbf"+i)) return;
+    // 把该路多画面包进一个竖排容器，在画面正下方放地址输入框
+    const cell = document.createElement("div");
+    cell.className = "cell"; cell.id = "cell"+i;
+    t.parentNode.insertBefore(cell, t);
+    cell.appendChild(t);
+    t.classList.add("netonly");
+    // 输入栏叠在画面底部（不额外占高度）
+
+    const f = document.createElement("div");
+    f.className = "nbfoot"; f.id = "nbf"+i;
+    f.innerHTML = `<i></i><b>${s.name}</b>
+      <input type="text" spellcheck="false" placeholder="rtsp://...">
+      <span class="tip"></span>`;
+    const inp = f.querySelector("input"), tip = f.querySelector(".tip");
+    inp.value = s.device || "";
+    inp.title = s.device || "";
+    inp.addEventListener("change", async ()=>{
+      const url = inp.value.trim();
+      inp.style.borderColor = "";
+      if(!url){
+        tip.textContent = "需填地址"; tip.style.color = "#ff8a8a";
+        inp.style.borderColor = "#e83030"; return;
+      }
+      if(!/^(rtsp|rtmp|http|https|srt|udp):\/\//i.test(url)){
+        tip.textContent = "格式不对"; tip.style.color = "#ff8a8a";
+        inp.style.borderColor = "#e83030"; return;
+      }
+      tip.textContent = "连接中…"; tip.style.color = "#ffb03a";
+      try{
+        const r = await fetch("/api/source_input", {method:"POST",
+          headers:{"Content-Type":"application/json"}, body: JSON.stringify({i, url})});
+        const j = await r.json();
+        if(j && j.ok){
+          tip.textContent = "已应用"; tip.style.color = "#5fe08f";
+          inp.style.borderColor = "#2a8055";
+          setTimeout(()=>{ inp.style.borderColor = ""; }, 2200);
+          render(j);
+        } else {
+          const msg = (j && j.error) || "失败";
+          tip.textContent = msg; tip.style.color = "#ff8a8a";
+          inp.style.borderColor = "#e83030"; inp.title = msg;
+        }
+      }catch(err){
+        tip.textContent = "请求失败"; tip.style.color = "#ff8a8a";
+        inp.style.borderColor = "#e83030";
+      }
+    });
+    inp.addEventListener("keydown", e=>{
+      if(e.key === "Enter"){ e.preventDefault(); inp.blur(); }
+      e.stopPropagation();          // 别让 1-8 / 空格快捷键抢走输入
+    });
+    inp.addEventListener("click", e=> e.stopPropagation());
+    inp.addEventListener("dblclick", e=> e.stopPropagation());
+    t.appendChild(f);
+  });
+}
+
+function buildSidebar(srcs){
+  const box = $("sources"), strip = $("strip"), sig = $("sigbar");
+  if(box) box.innerHTML = "";
+  strip.innerHTML = ""; sig.innerHTML = "";
+  let lastGroup = null;
+  srcs.forEach((s,i)=>{
+    const g = document.createElement("span");
+    g.className = "sg" + (i === 4 || i === 6 ? " sep" : ""); g.id = "sg"+i;
+    g.innerHTML = `<i></i><b>${s.id.startsWith("VTR") ? "视频 " + s.id.slice(3)
+      : s.id.startsWith("NET") ? "网络 " + s.id.slice(3) : s.id}</b>`;
+    sig.appendChild(g);
+    if(box && s.group && s.group !== lastGroup){
+      lastGroup = s.group;
+      const g = document.createElement("div");
+      g.className = "grp"; g.textContent = s.group;
+      box.appendChild(g);
+    }
+    if(box){
+      const d = document.createElement("div");
+      d.className = "src"; d.id = "src"+i;
+      d.innerHTML = `<span class="dot"></span>
+        <div><div class="nm"><span class="t1"></span></div><div class="sub t2"></div></div>
+        <div class="acts"><button class="pvwbtn">PVW</button><button class="pgmbtn">PGM</button></div>`;
+      d.querySelector(".pvwbtn").onclick = () => cmd("/api/pvw", {i});
+      d.querySelector(".pgmbtn").onclick = () => cmd("/api/pgm", {i});
+      box.appendChild(d);
+    }
+
+    const t = document.createElement("div");
+    t.className = "tile"; t.id = "tile"+i;
+    t.style.backgroundImage = "url(/stream/mv.mjpg)";
+    t.style.backgroundPosition = `${(i%4)*33.333}% ${Math.floor(i/4)*100}%`;
+    t.innerHTML = `<span class="lb"></span>`;
+    t.onclick = () => cmd("/api/pvw", {i});
+    t.ondblclick = () => cmd("/api/pgm", {i});
+    strip.appendChild(t);
+  });
+}
+
+function renderVTR(srcs){
+  const box = $("vtr");
+  const files = srcs.map((s,i)=>({s,i})).filter(o=>o.s.kind==="file");
+  if(box.dataset.n !== String(files.length)){
+    box.innerHTML = "";
+    files.forEach(({s,i})=>{
+      const d = document.createElement("div");
+      d.className="vtr"; d.id="vtr"+i;
+      d.innerHTML = `<div class="vh"><b>${s.name}</b><span class="p">00:00 / 00:00</span></div>
+        <div class="bar"><i></i></div>
+        <div class="srcrow">
+          <select class="vsel" id="vsel${i}"><option value="">（片源）</option></select>
+          <button class="vbtn" data-a="pick" title="从这台电脑选视频，上传后播放">上传</button>
+          <button class="vbtn" data-a="qr" title="手机扫码上传视频">扫码</button>
+        </div>
+        <div class="acts">
+          <button data-a="toggle" title="播放 / 暂停">▶ / ❚❚</button>
+          <button data-a="restart" title="从头重播">↺ 重播</button>
+          <button data-a="stop" title="停止播放，回到第一帧待机">■ 停止</button>
+        </div>`;
+      d.querySelectorAll(".acts button").forEach(b =>
+        b.onclick = () => cmd("/api/vtr",{i, action:b.dataset.a}));
+      d.querySelectorAll(".vbtn").forEach(b => {
+        b.onclick = () => {
+          if(b.dataset.a === "pick"){
+            pickVideoLocal(i);        // 只弹本机选文件，不弹二维码
+          }else{
+            openUpload("video", i);   // 扫码才弹面板
+          }
+        };
+      });
+      const sel = d.querySelector(".vsel");
+      sel.onchange = () => { if(sel.value) applyVtrFile(i, sel.value); };
+      box.appendChild(d);
+    });
+    box.dataset.n = String(files.length);
+    loadVideos();
+  }
+  files.forEach(({s,i})=>{
+    const d = $("vtr"+i);
+    if(!d) return;
+    const pct = s.duration ? Math.min(100, s.position/s.duration*100) : 0;
+    d.querySelector(".p").textContent = `${fmtT(s.position)} / ${fmtT(s.duration)}${s.standby?" · 待机首帧":(s.paused?" · 暂停":"")}${s.cached?" · 已预载":""}`;
+    d.querySelector(".bar i").style.width = pct + "%";
+    const sel = $("vsel"+i);
+    if(sel && document.activeElement !== sel && s.device){
+      const base = String(s.device).split("/").pop();
+      const hit = videoList.find(v => v.name === base);
+      if(hit && sel.value !== hit.path) sel.value = hit.path;
+      sel.title = "正在播：" + base;
+    }
+  });
+}
+
+/* ---------- 视频片源：服务器已上传文件 + 本机/手机上传 ---------- */
+let videoList = [];
+async function loadVideos(selected){
+  videoList = await fetchVideos();
+  document.querySelectorAll(".vsel").forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">（片源）</option>' + videoList.map(v =>
+      `<option value="${v.path}">${v.name}${v.size > 1 << 20 ? " · " + (v.size / 1048576).toFixed(0) + "MB" : ""}</option>`
+    ).join("");
+    sel.value = cur || selected || "";
+  });
+}
+async function applyVtrFile(i, path){
+  try{
+    const r = await fetch("/api/vtr_file", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({i, path})});
+    const j = await r.json();
+    if(j && j.ok){
+      const sel = $("vsel"+i);
+      if(sel) sel.value = path;
+    }
+    return j;
+  }catch(e){ return null; }
+}
+function uploadVideo(file, onPct){
+  return new Promise((res, rej) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload_video");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+    xhr.upload.onprogress = e => { if(e.lengthComputable && onPct) onPct(Math.round(e.loaded / e.total * 100)); };
+    xhr.onload = () => { try{ res(JSON.parse(xhr.responseText || "{}")); }catch(e){ rej(e); } };
+    xhr.onerror = () => rej(new Error("网络中断"));
+    xhr.send(file);
+  });
+}
+
+function fmtT(sec){
+  sec = Math.max(0, Math.floor(sec||0));
+  const m = Math.floor(sec/60), s = sec%60;
+  return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+
+/* ---------- PGM 码流监测：按钮开弹层，地址给控制端，弹层内看预览 ---------- */
+function renderMon(m){
+  m = m || {};
+  const prev = $("mp-prev"), side = $("mp-side");
+  const img = $("mon-img"), st = $("mon-st"), btn = $("mon-btn");
+  const urls = m.urls || [];
+  for(let i = 0; i < 2; i++){
+    const el = $("live-url"+i);
+    if(el && urls[i]) el.value = urls[i];
+  }
+  btn.textContent = m.on ? "停止预览" : "开启预览";
+  btn.classList.toggle("on", !!m.on);
+  const open = !$("mp").hidden;
+  const playing = open && !!m.on && !!m.alive;
+  prev.classList.toggle("on", playing);
+  side.classList.toggle("on", !!m.on && !!m.alive);
+  side.classList.toggle("err", !!m.on && !m.alive);
+  if(playing){
+    st.textContent = "PGM 码流在线 · 正在预览";
+    if(!img.dataset.live){ img.dataset.live = "1"; img.src = `/stream/mon1.mjpg?t=${Date.now()}`; }
+  }else{
+    if(img.dataset.live){ img.dataset.live = ""; img.src = ""; }
+    st.textContent = m.on ? (m.alive ? "PGM 码流在线（打开面板即显示预览）" : (m.err || "连接中…")) : "未开启";
+  }
+  $("mon-off").textContent = m.on ? "连接中…" : "预览未开启";
+}
+function monClose(){
+  $("mp").hidden = true;
+  const img = $("mon-img");
+  img.dataset.live = ""; img.src = "";
+  $("mp-prev").classList.remove("on");
+}
+$("btn-mon").onclick = () => { $("mp").hidden = false; renderMon(state && state.monitors); };
+$("mp-x").onclick = monClose;
+$("mp").onclick = (e) => { if(e.target && e.target.id === "mp") monClose(); };
+$("mon-btn").onclick = () => {
+  const m = (state && state.monitors) || {};
+  cmd("/api/monitor", {on: !m.on});
+};
+document.querySelectorAll(".cpbtn").forEach(b => {
+  b.onclick = async () => {
+    const v = $(b.dataset.cp).value || "";
+    try { await navigator.clipboard.writeText(v); }
+    catch(e){
+      const el = $(b.dataset.cp); el.select(); document.execCommand("copy");
+    }
+    b.textContent = "已复制"; b.classList.add("ok");
+    setTimeout(() => { b.textContent = "复制"; b.classList.remove("ok"); }, 1200);
+  };
+});
+
+function render(s){
+  state = s;
+  const srcs = s.sources;
+  if(!built){ buildSidebar(srcs); buildNetbar(srcs); buildMixer(srcs); built = true; }
+  srcs.forEach((src,i)=>{
+    const d = $("src"+i), t = $("tile"+i);
+    const sg = $("sg"+i);
+    if(sg){
+      const st = src.state === "live" ? "live"
+        : (src.state === "paused" || src.state === "starting") ? "wait" : "err";
+      sg.className = "sg " + st + ((i === 4 || i === 6) ? " sep" : "")
+        + (i===s.pgm ? " pgm" : (i===s.pvw ? " pvw" : ""));
+      sg.title = `${src.name} · ${src.state==="live" ? src.fps.toFixed(1)+" fps" : src.state}`
+        + (src.error ? " · " + src.error : "");
+    }
+    const nbf = $("nbf"+i);
+    if(nbf){
+      const nbSt = src.state === "live" ? "live"
+        : (src.state === "starting" || src.state === "paused") ? "wait" : "err";
+      nbf.className = "nbfoot " + nbSt;
+      const inp = nbf.querySelector("input");
+      if(document.activeElement !== inp && src.device) inp.value = src.device;
+      const tip = nbf.querySelector(".tip");
+      tip.textContent = src.state === "live" ? src.fps.toFixed(1)+"fps"
+        : (src.state === "starting" ? "连接中…" : "未连接");
+      tip.style.color = src.state === "live" ? "#5fe08f"
+        : (src.state === "starting" ? "#ffb03a" : "#ff8a8a");
+      nbf.title = src.error || "";
+    }
+    if(d){
+      d.classList.toggle("pgm", i===s.pgm);
+      d.classList.toggle("pvw", i===s.pvw);
+      d.querySelector(".t1").textContent = src.name;
+      const dot = d.querySelector(".dot");
+      dot.className = "dot on";
+      dot.style.background = src.state==="live" ? "#1fbf63"
+        : (src.state==="paused" ? "#ffb03a" : "#e83030");
+      d.querySelector(".t2").innerHTML = src.state==="live"
+        ? `${src.fps.toFixed(1)}fps${src.kind==="file"?" · VTR":""}`
+        : `<span class="bad">${src.state}${src.error?" · "+src.error.slice(0,24):""}</span>`;
+    }
+    if(t){
+      t.classList.toggle("pgm", i===s.pgm);
+      t.classList.toggle("pvw", i===s.pvw);
+      t.querySelector(".lb").textContent = (i===s.pgm?"▶ ":"") + src.name;
+    }
+  });
+  renderVTR(srcs);
+
+  $("mon-pgm").classList.toggle("live", true);
+  $("mon-pvw").classList.toggle("live", s.pvw!==s.pgm);
+  $("tag-pgm").classList.toggle("on", true);
+  $("tag-pvw").classList.toggle("on", s.pvw!==s.pgm);
+  $("lcd-pgm").textContent = "PGM " + (srcs[s.pgm]?srcs[s.pgm].id:"")
+    + (s.transition.active ? " · "+s.transition.type.toUpperCase()+" "+Math.round(s.transition.progress*100)+"%" : "");
+  $("lcd-pvw").textContent = "PVW " + (srcs[s.pvw]?srcs[s.pvw].id:"");
+
+  $("s-pgm").textContent = srcs[s.pgm] ? srcs[s.pgm].name : "—";
+  $("s-fps").textContent = (srcs[s.pgm]?srcs[s.pgm].fps.toFixed(1):"0")+" fps";
+  const sy = s.sys || {};
+  $("s-cpu").textContent = (sy.cpu != null ? sy.cpu.toFixed(0)+"%" : "—");
+  $("s-mem").textContent = (sy.mem != null ? sy.mem.toFixed(0)+"%" : "—");
+  $("s-mem").title = sy.mem_total_mb ? `${sy.mem_used_mb} / ${sy.mem_total_mb} MB` : "";
+  const out = s.output;
+  $("s-out").textContent = out.state==="running" ? "LIVE" : out.state.toUpperCase();
+  $("d-out").className = "dot " + (out.state==="running"?"on":"");
+  $("d-rec").className = "dot " + (out.recording?"rec":"");
+  $("s-rec").textContent = out.recording ? fmtT(out.elapsed) : "停止";
+  $("btn-rec").textContent = out.recording ? "停止录制" : "开始录制";
+  $("o-file").textContent = out.file || "—";
+  $("o-time").textContent = out.recording ? fmtT(out.elapsed) : "—";
+  $("o-rtmp").textContent = (() => {
+    const ps = out.pushes || [];
+    const live = ps.filter(p => p.on && p.alive).length;
+    const on = ps.filter(p => p.on).length;
+    if(!on) return "全部关闭";
+    return `开 ${on} 路 · 在线 ${live} 路`;
+  })();
+  $("o-perf").textContent = `${out.dropped} 丢帧`;
+  renderMon(s.monitors);
+  $("s-clock").textContent = new Date().toLocaleTimeString("zh-CN",{hour12:false});
+  const ckOn = !!(s.keys && s.keys.clock);
+  const ckB = $("btn-clock");
+  if(ckB.classList.contains("off") === ckOn){
+    ckB.classList.toggle("off", !ckOn);
+    ckB.textContent = ckOn ? "时钟 开" : "时钟 关";
+  }
+
+  document.querySelectorAll("[data-tr]").forEach(b=>b.classList.toggle("on", b.dataset.tr===s.transition.type));
+  if(document.activeElement !== $("dur")) $("dur").value = s.transition.duration;
+  $("btn-ftb").classList.toggle("on", s.ftb);
+
+  const sync = (id,v) => { const el=$(id); if(el && el.checked!==v) el.checked=v; };
+  renderSlots(s.layers);
+  const rs = out.rtmps || [out.rtmp || "", "", ""];
+  for(let k = 0; k < 3; k++){
+    const el = $("rtmp"+k);
+    if(el && document.activeElement !== el) el.value = rs[k] || "";
+    const pb = $("pbtn"+k);
+    if(pb){
+      const p = (out.pushes || [])[k] || {};
+      pb.classList.toggle("on", !!p.on);
+      pb.classList.toggle("live", !!p.on && !!p.alive);
+      pb.textContent = p.on ? (p.alive ? "推流中" : "连接") : "推流";
+      pb.title = p.on
+        ? (p.alive ? `已推流${p.dropped?` · 丢 ${p.dropped} 包`:""}，点击停止` : "已开启但未连上，点击关闭")
+        : "点击开启这一路推流";
+    }
+  }
+  /* 电平表显示"实际出门"电平：被静音或被跟随压住的通道表不动，一眼看得出会不会出声 */
+  /* PROGRAM 窗口两侧音量柱：左柱=L 右声道，右柱=R 右声道 */
+  buildScales();
+  const pgL = s.audio.out_level_l != null ? s.audio.out_level_l : (s.audio.out_level || 0);
+  const pgR = s.audio.out_level_r != null ? s.audio.out_level_r : (s.audio.out_level || 0);
+  setMeter($("vm-pgm-l"), pgL);
+  setMeter($("vm-pgm-r"), pgR);
+  const allMute = !s.audio.follow && (s.audio.mute || []).every(m => m);
+  $("pgm-mute").classList.toggle("on", allMute);
+  (s.audio.out_levels || s.audio.levels || []).forEach((v, i) => {
+    const el = $("lv"+i);
+    if(!el) return;
+    el.style.height = Math.round(Math.min(1, v * 1.6) * 100) + "%";
+    el.classList.toggle("hot", v > 0.9);
+  });
+  (s.audio.trim || []).forEach((t, i) => {
+    const el = document.querySelector(`.ch input[data-i="${i}"]`);
+    if(el && document.activeElement !== el) el.value = Math.round(t * 100);
+  });
+  const mu = s.audio.mute || [];
+  document.querySelectorAll(".ch .mute").forEach(el=>{
+    const i = +el.dataset.i;
+    // 跟随 PGM 时只有正在播出的那一路出声，其余一律显示"静"
+    const auto = !!s.audio.follow && i > 0 && i <= srcs.length && (i - 1) === s.pgm;
+    const m = !auto && (!!mu[i] || !!s.audio.follow);
+    if(el.classList.contains("off") !== m){
+      el.classList.toggle("off", m);
+      el.textContent = m ? "静" : "通";
+    }
+    el.title = auto ? "跟随 PGM：正在播出的这一路自动出声" : "开关这一路（在跟随状态下点开关会自动切到手工混音）";
+  });
+  const af = s.audio.afile || {};
+  $("af-play").textContent = af.playing ? "❚❚ 播放中" : "▶ 播放";
+  $("af-play").classList.toggle("on", !!af.playing);
+  $("af-time").textContent = af.dur
+    ? `${fmtT(af.pos||0)} / ${fmtT(af.dur)}`
+    : (af.name || "—");
+  if(document.activeElement !== $("af-loop") && $("af-loop").checked !== !!af.loop)
+    $("af-loop").checked = !!af.loop;
+  srcs.forEach((_, i) => {
+    const c = $("ch" + (i + 1));      // 通道 0 是声卡，信号从通道 1 起
+    if(c) c.classList.toggle("pgm", i === s.pgm);
+  });
+  const li = s.audio.linein || {};
+  const dot = $("li-dot");
+  dot.classList.toggle("on", !!li.alive);
+  dot.classList.toggle("err", !li.alive && !!li.err);
+  dot.title = li.alive ? ("采集中：" + (li.device || "")) : ("未采集：" + (li.err || "设备未连接"));
+  sync("a-follow", s.audio.follow);
+  if(document.activeElement !== $("a-master")){
+    $("a-master").value = Math.round(s.audio.master*100);
+    $("a-val").textContent = Math.round(s.audio.master*100);
+  }
+}
+
+async function poll(){
+  try{
+    const r = await fetch("/api/state", {cache:"no-store"});
+    render(await r.json());
+  }catch(e){}
+  setTimeout(poll, 500);
+}
+poll();
+
+/* 点特效键 = 立即用该特效把 PVW 切上 PGM（以前只改类型，看着像没效果） */
+document.querySelectorAll("[data-tr]").forEach(b=>{
+  b.onclick = async () => {
+    const type = b.dataset.tr;
+    const dur = parseFloat($("dur").value) || 0.8;
+    await cmd("/api/transition", {type, duration: dur});
+    await cmd("/api/auto", {});
+  };
+});
+$("dur").onchange = () => cmd("/api/transition", {duration:parseFloat($("dur").value)||0.8});
+$("btn-auto").onclick = () => cmd("/api/auto", {});
+$("btn-ftb").onclick = () => cmd("/api/ftb", {on: !(state && state.ftb)});
+$("btn-rec").onclick = () => cmd("/api/record", {on: !(state && state.output.recording)});
+$("btn-clock").onclick = () => cmd("/api/key", {name:"clock", on: !(state && state.keys && state.keys.clock)});
+
+/* ---------- 控制端监听 PGM 声音 ---------- */
+let audioEl = null, audioOn = false, audioTimer = null;
+function listenStop() {
+  audioOn = false;
+  clearTimeout(audioTimer); audioTimer = null;
+  if (audioEl) { try { audioEl.pause(); audioEl.src = ""; } catch(e){} audioEl = null; }
+  $("btn-listen").classList.remove("on");
+  $("listen-txt").textContent = "监听 PGM";
+}
+function listenStart() {
+  listenStop();
+  audioOn = true;
+  audioEl = new Audio("/stream/pgm.mp3?t=" + Date.now());
+  audioEl.preload = "none";
+  audioEl.play().catch(() => {});
+  $("btn-listen").classList.add("on");
+  $("listen-txt").textContent = "停止监听";
+  // 流断开时自动续接
+  audioEl.onerror = () => { if (!audioOn) return; audioTimer = setTimeout(listenStart, 1500); };
+  audioEl.onended = () => { if (!audioOn) return; audioTimer = setTimeout(listenStart, 800); };
+}
+$("btn-listen").onclick = () => { audioOn ? listenStop() : listenStart(); };
+window.addEventListener("beforeunload", listenStop);
+$("btn-reconnect").onclick = () => cmd("/api/reconnect", {});
+$("btn-rtmp").onclick = async () => {
+  for(let k = 0; k < 3; k++) await cmd("/api/rtmp", {url: $("rtmp"+k).value.trim(), index: k});
+};
+[0,1,2].forEach(k => {
+  $("pbtn"+k).onclick = () => {
+    const p = ((state && state.output.pushes) || [])[k] || {};
+    cmd("/api/push", {index: k, on: !p.on});
+  };
+});
+
+/* ---------- 录制回放 ---------- */
+function fmtSize(n){
+  if(n > 1<<30) return (n/(1<<30)).toFixed(2)+" GB";
+  if(n > 1<<20) return (n/(1<<20)).toFixed(0)+" MB";
+  return Math.round(n/1024)+" KB";
+}
+async function loadRecordings(){
+  const box = $("rp-list");
+  box.innerHTML = '<div class="rp-name" style="border:0">加载中…</div>';
+  try{
+    const r = await fetch("/api/recordings", {cache:"no-store", signal: AbortSignal.timeout(8000)});
+    const j = await r.json();
+    const list = (j.files || []);
+    if(!list.length){ box.innerHTML = '<div class="rp-name" style="border:0">还没有录制文件</div>'; return; }
+    box.innerHTML = list.map(f => {
+      const d = new Date(f.mtime * 1000);
+      const t = `${d.getMonth()+1}-${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+      return `<div class="rp-item" data-url="${f.url}" data-name="${f.name}">${t}<span class="sz">${f.name} · ${fmtSize(f.size)}</span><a class="dl" href="${f.url}?download=1" download="${f.name}" title="下载到本机">下载</a><button class="del" title="删除这段录制">删除</button></div>`;
+    }).join("");
+    box.querySelectorAll(".rp-item").forEach(el => {
+      el.onclick = (ev) => {
+        if(ev.target.closest(".dl")) return;      // 下载按钮不触发播放
+        if(ev.target.closest(".del")){            // 删除这一段录制
+          const name = el.dataset.name;
+          if(!confirm(`确定删除 ${name}？\n删除后无法恢复。`)) return;
+          (async () => {
+            try{
+              const r = await fetch("/api/recording_delete", {method:"POST",
+                headers:{"Content-Type":"application/json"}, body: JSON.stringify({name})});
+              const j = await r.json();
+              if(j && j.ok){
+                const v = $("rp-video");
+                if((v.getAttribute("src") || "").endsWith(encodeURIComponent(name)) ||
+                   (v.getAttribute("src") || "").endsWith(name)){
+                  v.pause(); v.removeAttribute("src"); v.load();
+                  $("rp-name").textContent = "已删除：" + name;
+                }
+                loadRecordings();
+              }else alert("删除失败：" + ((j && j.error) || "未知错误"));
+            }catch(e){ alert("删除失败：" + e.message); }
+          })();
+          return;
+        }
+        box.querySelectorAll(".rp-item").forEach(x => x.classList.remove("on"));
+        el.classList.add("on");
+        $("rp-name").textContent = el.dataset.name;
+        const v = $("rp-video");
+        v.src = el.dataset.url;
+        v.load();
+        v.play().catch(()=>{});
+      };
+    });
+  }catch(e){
+    box.innerHTML = '<div class="rp-name" style="border:0">读取失败</div>';
+  }
+}
+$("btn-playback").onclick = () => { $("rp").hidden = false; loadRecordings(); };
+$("rp-x").onclick = () => {
+  const v = $("rp-video");
+  v.pause(); v.removeAttribute("src"); v.load();
+  $("rp").hidden = true;
+};
+$("rp-refresh").onclick = loadRecordings;
+$("a-follow").onchange = () => cmd("/api/audio", {follow:$("a-follow").checked});
+$("a-master").oninput = () => { $("a-val").textContent = $("a-master").value; };
+$("a-master").onchange = () => cmd("/api/audio", {master: +$("a-master").value/100});
+
+/* ---------- 调音台（声卡 + 8 路信号 + 1 路本地音频文件） ---------- */
+function buildMixer(srcs){
+  const chans = [{id: "声卡", name: "USB 声卡 / 现场调音台"}]
+    .concat(srcs.map(s => ({id: s.id, name: s.name})))
+    .concat([{id: "文件", name: "本地音频文件：这一路的推子和开关管它"}]);
+  $("mixer").innerHTML = chans.map((c, i) => `
+    <div class="ch" id="ch${i}">
+      <div class="lvl"><i id="lv${i}"></i></div>
+      <input type="range" min="0" max="150" value="100" data-i="${i}" title="${c.name}">
+      <b title="${c.name}">${c.id}</b>
+      <button class="mute" data-i="${i}" title="开关这一路">通</button>
+    </div>`).join("");
+  document.querySelectorAll(".ch input[type=range]").forEach(el=>{
+    el.onchange = () => cmd("/api/gain", {i:+el.dataset.i, value:+el.value/100});
+  });
+  document.querySelectorAll(".ch .mute").forEach(el=>{
+    el.onclick = () => cmd("/api/mute", {i:+el.dataset.i, on: !el.classList.contains("off")});
+  });
+  loadAudios();
+  loadDevs();
+}
+
+/* USB 声卡 / 现场调音台设备选择 */
+async function loadDevs(){
+  try{
+    const r = await fetch("/api/audio_devs", {cache:"no-store"});
+    const j = await r.json();
+    const sel = $("li-dev"), cur = j.current || "";
+    const devs = j.devs || [];
+    let opts = devs.map(d =>
+      `<option value="${d.dev}">${d.dev} · ${d.name}${d.usb ? "（USB）" : ""}</option>`);
+    if(cur && !devs.some(d => d.dev === cur))
+      opts.unshift(`<option value="${cur}">${cur}（当前，未重新检测到）</option>`);
+    sel.innerHTML = opts.join("") || `<option value="">（未检测到声卡）</option>`;
+    sel.value = cur;
+  }catch(e){}
+}
+$("li-dev").onchange = () => cmd("/api/linein", {device: $("li-dev").value});
+$("li-refresh").onclick = () => loadDevs();
+
+/* 本地音频文件：选择 / 播放 / 停止 / 循环 */
+$("af-sel").onchange = () => cmd("/api/afile", {action:"load", path: $("af-sel").value});
+$("af-play").onclick = async () => {
+  const af = (state && state.audio && state.audio.afile) || {};
+  if(af.playing) await cmd("/api/afile", {action:"stop"});
+  else await cmd("/api/afile", {action:"play", loop: $("af-loop").checked});
+};
+$("af-stop").onclick = () => cmd("/api/afile", {action:"stop"});
+$("af-loop").onchange = () => cmd("/api/afile", {action:"loop", loop: $("af-loop").checked});
+
+/* ---------- 维护 ---------- */
+function fmtInfo(info){
+  if(!info) return "无数据";
+  const up = info.uptime || 0;
+  const h = Math.floor(up/3600), m = Math.floor(up%3600/60);
+  const lines = [
+    `运行 ${h} 小时 ${m} 分`,
+    info.disk ? `磁盘 空闲 ${info.disk.free}G / 共 ${info.disk.total}G` : "",
+    info.record_file ? `录制 ${info.record_file}（${info.record_elapsed}s）` : "未在录制",
+    `丢帧 ${info.dropped || 0} · 上传图 ${info.uploads || 0} 张`,
+    info.last_error ? `最近编码错误：${info.last_error}` : "",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+$("btn-maint").onclick = async () => {
+  const open = $("maint").hidden;
+  $("maint").hidden = !open;
+  if(open){
+    $("maint-info").textContent = "读取状态…";
+    try{
+      const r = await fetch("/api/maintain", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({action:"status"})});
+      const j = await r.json();
+      $("maint-info").textContent = fmtInfo(j.info);
+    }catch(e){ $("maint-info").textContent = "读取失败"; }
+    try{
+      const r2 = await fetch("/api/auth_info", {cache:"no-store"});
+      const j2 = await r2.json();
+      if(j2 && j2.user) $("au-user").value = j2.user;
+    }catch(e){}
+    fmLoad();
+  }
+};
+$("au-save").onclick = async () => {
+  const m = $("au-msg");
+  const usr = $("au-user").value.trim();
+  const oldp = $("au-old").value, p1 = $("au-new").value, p2 = $("au-new2").value;
+  if(!oldp){ m.textContent = "请先填原密码"; return; }
+  if(p1.length < 4){ m.textContent = "新密码至少 4 位"; return; }
+  if(p1 !== p2){ m.textContent = "两次输入的新密码不一致"; return; }
+  if(!usr){ m.textContent = "用户名不能为空"; return; }
+  m.textContent = "保存中…";
+  try{
+    const r = await fetch("/api/auth_pass", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({user:usr, old:oldp, new:p1})});
+    const j = await r.json();
+    if(j && j.ok){
+      m.textContent = "已保存，账号 " + (j.user || usr) + "。关闭本页重开，用新密码登录。";
+      $("au-old").value = ""; $("au-new").value = ""; $("au-new2").value = "";
+    }else m.textContent = "保存失败：" + ((j && j.error) || "未知错误");
+  }catch(e){ m.textContent = "保存失败：" + e.message; }
+};
+$("maint-x").onclick = () => { $("maint").hidden = true; };
+
+/* ---------- 帮助：左侧目录跳转 ---------- */
+const HP_NAV = Array.from(document.querySelectorAll("#hp-nav button"));
+function hpGo(i){
+  const sec = $("hp-" + i);
+  if(sec) sec.scrollIntoView({block:"start"});
+  HP_NAV.forEach((b, k) => b.classList.toggle("on", k === i));
+}
+HP_NAV.forEach((b, i) => { b.onclick = () => hpGo(i); });
+$("btn-help").onclick = () => {
+  $("help").hidden = false;
+  $("hp-doc").scrollTop = 0;
+  HP_NAV.forEach((b, k) => b.classList.toggle("on", k === 0));
+};
+$("help-x").onclick = () => { $("help").hidden = true; };
+$("help").onclick = (e) => { if(e.target && e.target.id === "help") $("help").hidden = true; };
+
+/* ===== 维护面板：素材文件管理 ===== */
+let fmKind = "img", fmData = {img:[], audio:[], video:[]};
+const FM_ACCEPT = {img:"image/*", audio:"audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg",
+                   video:"video/*,.mp4,.mov,.mkv,.m4v,.ts,.avi"};
+const FM_MAX = {img:12*1024*1024, audio:60*1024*1024, video:3*1024*1024*1024};
+
+function fmSize(n){
+  if(n >= 1073741824) return (n/1073741824).toFixed(2) + "G";
+  if(n >= 1048576) return Math.round(n/1048576) + "M";
+  if(n >= 1024) return Math.round(n/1024) + "K";
+  return n + "B";
+}
+function fmRender(){
+  const box = $("fm-list"), arr = fmData[fmKind] || [];
+  if(!arr.length){ box.innerHTML = '<div class="fm-empty">还没有素材</div>'; return; }
+  box.innerHTML = "";
+  arr.forEach(it=>{
+    const row = document.createElement("div");
+    row.className = "fm-item";
+    const nm = document.createElement("span");
+    nm.className = "n"; nm.textContent = it.name; nm.title = it.name;
+    const sz = document.createElement("span");
+    sz.className = "s"; sz.textContent = fmSize(it.size || 0);
+    const del = document.createElement("button");
+    del.textContent = "删除";
+    del.onclick = async () => {
+      if(!confirm("删除素材？\n" + it.name)) return;
+      $("fm-msg").textContent = "删除中…";
+      try{
+        const r = await fetch("/api/asset_delete", {method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({kind:fmKind, name:it.name})});
+        const j = await r.json();
+        if(j && j.ok){ fmData = j.assets; fmRender(); $("fm-msg").textContent = "已删除 " + it.name; }
+        else $("fm-msg").textContent = "删除失败：" + ((j && j.error) || "未知错误");
+      }catch(e){ $("fm-msg").textContent = "删除失败：" + e.message; }
+    };
+    row.appendChild(nm); row.appendChild(sz); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+async function fmLoad(){
+  try{
+    const r = await fetch("/api/assets_all", {cache:"no-store"});
+    const j = await r.json();
+    if(j && j.assets) fmData = j.assets;
+    fmRender();
+  }catch(e){ $("fm-msg").textContent = "读取失败：" + e.message; }
+}
+document.querySelectorAll(".fm-tab").forEach(b=>{
+  b.onclick = () => {
+    document.querySelectorAll(".fm-tab").forEach(x=>x.classList.toggle("on", x === b));
+    fmKind = b.dataset.k;
+    $("fm-file").accept = FM_ACCEPT[fmKind] || "";
+    $("fm-msg").textContent = "";
+    fmRender();
+  };
+});
+$("fm-refresh").onclick = () => { $("fm-msg").textContent = "读取中…"; fmLoad(); };
+$("fm-up").onclick = () => { $("fm-file").accept = FM_ACCEPT[fmKind] || ""; $("fm-file").click(); };
+
+/* 图片先在浏览器压到 1920 长边，音频/视频原始字节直传 */
+async function fmShrink(file, max){
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.92);
+}
+function fmPut(url, file, onPct){
+  return new Promise((res, rej)=>{
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+    if(onPct) xhr.upload.onprogress = e => { if(e.lengthComputable) onPct(e.loaded / e.total); };
+    xhr.onload = () => { try{ res(JSON.parse(xhr.responseText || "{}")); }catch(e){ rej(e); } };
+    xhr.onerror = () => rej(new Error("网络中断"));
+    xhr.send(file);
+  });
+}
+$("fm-file").onchange = async () => {
+  const files = Array.from($("fm-file").files || []);
+  if(!files.length) return;
+  const m = $("fm-msg");
+  let ok = 0, bad = [];
+  for(let i = 0; i < files.length; i++){
+    const f = files[i];
+    const tag = `（${i+1}/${files.length}）`;
+    if(f.size > FM_MAX[fmKind]){ bad.push(f.name + " 超过大小上限"); continue; }
+    try{
+      if(fmKind === "img"){
+        m.textContent = "上传中" + tag + " " + f.name;
+        const data = await fmShrink(f, 1920);
+        const r = await fetch("/api/upload", {method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({name:f.name, data})});
+        const j = await r.json();
+        if(j && j.ok) ok++; else bad.push(f.name);
+      }else{
+        const url = fmKind === "audio" ? "/api/upload_audio" : "/api/upload_video";
+        const j = await fmPut(url, f, p => { m.textContent = "上传中" + tag + " " + f.name + " " + Math.round(p*100) + "%"; });
+        if(j && j.ok) ok++; else bad.push(f.name + "：" + (j.error || "失败"));
+      }
+    }catch(e){ bad.push(f.name + "：" + e.message); }
+  }
+  $("fm-file").value = "";
+  await fmLoad();
+  m.textContent = "完成：成功 " + ok + " 个" + (bad.length ? "，失败 " + bad.length + " 个（" + bad.join("；") + "）" : "");
+};
+document.querySelectorAll(".maint [data-act]").forEach(b=>{
+  b.onclick = async () => {
+    const act = b.dataset.act;
+    if(act === "restart" && !confirm("重启导播服务？当前录制会中断，约 10 秒后恢复。")) return;
+    $("maint-info").textContent = "执行中…";
+    try{
+      const r = await fetch("/api/maintain", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({action:act})});
+      const j = await r.json();
+      if(act === "status") $("maint-info").textContent = fmtInfo(j.info);
+      else {
+        $("maint-info").textContent = (j.message || "完成") +
+          (act === "restart" ? "\n页面 12 秒后自动刷新…" : "");
+        if(act === "restart") setTimeout(()=>location.reload(), 12000);
+      }
+    }catch(e){ $("maint-info").textContent = "失败：" + e.message; }
+  };
+});
+
+document.addEventListener("keydown", e=>{
+  if(["INPUT","TEXTAREA"].includes(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if(k>="1" && k<="8"){ cmd("/api/pvw", {i:+k-1}); e.preventDefault(); return; }
+  if(k===" "||k==="enter"){ cmd("/api/pgm", {i: state?state.pvw:0}); e.preventDefault(); return; }
+  if(k==="a") return cmd("/api/auto", {});
+  if(k==="b") return cmd("/api/ftb", {on: !(state&&state.ftb)});
+  if(k==="escape") return closePanel();
+});
+
+/* 打开 .../#maint 时直接展开维护面板（方便验收、也方便收藏登录后直进） */
+if(location.hash === "#maint") setTimeout(()=>{ const b = $("btn-maint"); if(b) b.click(); }, 700);
+</script>
+</body>
+</html>
