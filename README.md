@@ -51,7 +51,7 @@ sudo apt update
 sudo apt install -y ffmpeg python3 python3-numpy python3-pil qrencode \
                     fonts-noto-cjk alsa-utils v4l-utils
 
-git clone <本仓库地址> ~/switcher-src
+git clone https://github.com/dytv/tvbroadcast.git ~/switcher-src
 sudo bash ~/switcher-src/install.sh          # 默认装到 /home/<你>/switcher
 ```
 
@@ -119,6 +119,16 @@ install.sh                一键安装脚本
 - 采集卡驱动与内核版本绑定，升级内核前需 `apt-mark hold linux-image-generic`。
 - 单机单实例，无热备；播出安全靠每路独立进程 + 无损 TS 录制，不靠冗余。
 - 程序不依赖外网；但推流、网络信号源本身当然需要网络。
+
+---
+
+## 备份
+
+- 代码与文档：本仓库（GitHub）
+- 现场服务器：`/home/dytv/backups/` 下有两份自动打包的归档——
+  `switcher-full-<日期>.tar.gz`（运行目录全量：代码 + 配置 + 素材 + 录制）与
+  `switcher-src-<日期>.tar.gz`（纯源码发布包，4 MB，适合拷到新机器），附 `SHA256SUMS`。
+- 恢复步骤见 [docs/INSTALL.md](docs/INSTALL.md) 第 9 节。
 
 ---
 

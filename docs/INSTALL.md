@@ -322,6 +322,44 @@ sudo systemctl start switcher
 
 仓库 Release 里附 `switcher-src-<版本>.tar.gz`（纯代码，无素材无配置），解压后 `sudo bash install.sh` 即可。
 
+### 9.5 服务器端自备份（现场已配）
+
+现场服务器 `/home/dytv/backups/` 里常备两份归档：
+
+| 文件 | 内容 | 体积 |
+|---|---|---|
+| `switcher-full-<日期>.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 460 MB |
+| `switcher-src-<日期>.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4 MB |
+| `SHA256SUMS` | 上面两个文件的校验值 | — |
+
+重新做一份备份：
+
+```bash
+cd ~
+tar czf backups/switcher-full-$(date +%Y%m%d).tar.gz \
+    --exclude='switcher/__pycache__' --exclude='*.pyc' switcher
+cd backups && sha256sum *tar.gz > SHA256SUMS
+```
+
+从全量归档恢复（换机、误删、硬盘故障都用这个）：
+
+```bash
+sudo systemctl stop switcher
+cd /home/dytv
+mv switcher switcher.old.$(date +%F)          # 先留旧目录
+tar xzf backups/switcher-full-20261213.tar.gz # 还原出 switcher/
+ls switcher/{config.json,assets,recordings}   # 确认数据在
+# 设备号/推流地址若与新机器不同，改 config.json
+sudo systemctl start switcher
+```
+
+只想要代码不想带素材时，用 4 MB 的源码包：
+
+```bash
+mkdir -p ~/switcher-src && tar xzf backups/switcher-src-20261213.tar.gz -C ~/switcher-src
+sudo bash ~/switcher-src/install.sh
+```
+
 ---
 
 ## 10. 日常升级
