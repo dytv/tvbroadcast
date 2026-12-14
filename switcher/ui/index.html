@@ -2112,7 +2112,8 @@ document.addEventListener("keydown", e=>{
   if(["INPUT","TEXTAREA"].includes(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if(k>="1" && k<="8"){ cmd("/api/pvw", {i:+k-1}); e.preventDefault(); return; }
-  if(k===" "||k==="enter"){ cmd("/api/pgm", {i: state?state.pvw:0}); e.preventDefault(); return; }
+  /* 空格 / 回车 = AUTO 按钮：按当前所选特效与时长把 PVW 推上 PGM（以前是直切 /api/pgm，看起来永远像 CUT） */
+  if(k===" "||k==="enter"){ cmd("/api/auto", {}); e.preventDefault(); return; }
   if(k==="a") return cmd("/api/auto", {});
   if(k==="b") return cmd("/api/ftb", {on: !(state&&state.ftb)});
   if(k==="escape") return closePanel();
