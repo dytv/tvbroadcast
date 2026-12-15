@@ -682,16 +682,15 @@ class AudioSource:
     def pop(self, samples):
         """取一块音频，长度固定为 samples 个采样（左右声道各一份）。
 
-        **只取最新的一块**：解码端一旦比播出端快（网络抖动、切源、文件起播），
-        队列会越积越满，声音就固定滞后画面一大截且不会自己回落。
-        这里把积压的旧块直接丢掉，保证声音永远贴着当前画面。
+        顺序取用，不做频繁切片——切片会让声音一卡一卡的。
+        只有积压超过 8 块（约 0.3 秒）时才一次性追平，平时绝不丢块。
         """
         if self._q is None or self.paused or not self._run.is_set():
             return None
-        # 队列里超过 1 块说明已经落后，先丢到只剩最新一块
         try:
-            while self._q.qsize() > 1:
-                self._q.get_nowait()
+            if self._q.qsize() > 8:            # 严重积压：一次性丢掉多余的，只留 2 块
+                while self._q.qsize() > 2:
+                    self._q.get_nowait()
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -702,7 +701,7 @@ class AudioSource:
         need = int(samples) * 2
         if arr.size == need:
             return arr
-        if arr.size > need:                     # 块比要的长：截断，绝不累积
+        if arr.size > need:                     # 块比要的长：截断
             return arr[:need].copy()
         out = np.zeros(need, dtype=np.int16)    # 块短：补静音，保证输出长度恒定
         out[:arr.size] = arr

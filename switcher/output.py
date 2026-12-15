@@ -37,7 +37,7 @@ class AudioFeed:
     def __init__(self, rate=48000, channels=2):
         self.rate = rate
         self.channels = channels
-        self.q = Queue(maxsize=6)      # 只留约 120ms，多了就丢旧的，绝不让声音越排越晚
+        self.q = Queue(maxsize=40)     # 约 1.6 秒缓冲，正常情况下根本用不到，避免动不动就丢块
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind(("127.0.0.1", 0))

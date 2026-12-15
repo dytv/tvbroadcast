@@ -929,7 +929,7 @@ class Switcher:
             d = nxt - time.monotonic()
             if d > 0:
                 time.sleep(d)
-            else:
+            elif d < -0.25:          # 落后超过 1/4 秒才重新对齐，避免频繁丢块造成声音一顿一顿
                 nxt = time.monotonic()
 
     def _mix_audio(self, block):
