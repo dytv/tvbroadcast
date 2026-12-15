@@ -421,7 +421,7 @@ class ProgramOutput:
         self.channels = int(a.get("channels", 2))
 
         self._proc = None
-        self._vq = Queue(maxsize=3)
+        self._vq = Queue(maxsize=12)      # 约 0.5 秒，够吸收合成抖动，不会丢帧丢出时间差
         self._thread = None
         self._reader = None
         self._stop = threading.Event()
@@ -447,16 +447,10 @@ class ProgramOutput:
             self.feed = AudioFeed(self.rate, self.channels)
 
         cmd = [FFMPEG, "-hide_banner", "-loglevel", "warning", "-y",
-               # 按到达的真实时间打时间戳：机器忙、出帧慢时画面时间轴照样跟着真实时间走，
-               # 不会比音频越跑越慢（声画不同步的根子就在这里）
-               "-use_wallclock_as_timestamps", "1", "-fflags", "+genpts",
                "-f", "rawvideo", "-pix_fmt", "bgr24",
                "-s", f"{self.w}x{self.h}", "-r", str(self.fps), "-i", "pipe:0"]
         if self.feed:
-            # 声音也用真实到达时间打时间戳，和画面同一条时间轴，混流时不会互相等待
             cmd += ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels),
-                    "-probesize", "4096", "-analyzeduration", "0",
-                    "-use_wallclock_as_timestamps", "1",
                     "-i", f"tcp://127.0.0.1:{self.feed.port}"]
         cmd += ["-map", "0:v"]
         if self.feed:
@@ -467,10 +461,6 @@ class ProgramOutput:
                 "-g", str(self.gop), "-sc_threshold", "0"]
         if self.feed:
             cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", str(self.rate)]
-        cmd += ["-fps_mode", "passthrough"]     # 不再补帧/丢帧，画面按真实时间戳走
-        # 混流缓冲默认最多等 10 秒：一旦某一路暂时没数据，另一路会被压住，声音就整体迟到。
-        # 直播场景不能等，压到 0.1 秒。
-        cmd += ["-max_interleave_delta", "100000"]
 
         # 主编码器只往本地 relay 吐 FLV：推流、录制都是各自独立的订阅进程，开关互不影响
         try:

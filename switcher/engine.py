@@ -349,6 +349,7 @@ class Switcher:
         self.rate = int(a.get("sample_rate", 48000))
         # 每帧对应的采样数（25fps → 1920），画面与声音按帧 1:1 输出，永不漂移
         self._ablock = max(256, int(round(self.rate / float(self.fps))))
+        self._emit_t = 0.0     # 下一帧应该送出的时刻（用于严格 25 帧/秒送帧）
         # 调音台通道：0=USB 声卡(现场调音台)，1..n=各路信号，n+1=本地音频文件
         self.nch = n + 2
         self.gains = [1.0] * self.nch
@@ -816,9 +817,25 @@ class Switcher:
         self.pvw_frame = pv if pv is not None else self.gfx.build_slate(
             self.sources[pvw].name, time.strftime("%H:%M:%S"))
 
-        # 画面交给写管道线程；声音由音频线程按“已写进编码器的帧数”配比产出，
-        # 一帧画面配 40ms 声音，丢帧/卡顿时声音同步停下或跳过，绝不会越跑越偏。
-        self.out.write_video(frame)
+        # 严格按真实时间向编码器送帧：合成来不及时补发同一帧，保证永远是 25 帧/秒。
+        # 编码器里画面时间轴 = 帧数×40ms，声音时间轴 = 采样数/48000，两者恒等，
+        # 声音也是一帧一块，所以无论负载多高、切多少次信号都不会越跑越偏。
+        self._emit_paced(frame)
+
+    def _emit_paced(self, frame):
+        period = 1.0 / float(self.fps)
+        now = time.monotonic()
+        if not self._emit_t:
+            self._emit_t = now - period
+        due = int((now - self._emit_t) / period)
+        if due > 6:                    # 落后太多（卡了 0.24 秒以上）：不补一大串，就地重新对齐
+            self._emit_t = now - period
+            due = 1
+        if due < 1:
+            due = 1
+        for _ in range(due):
+            self.out.write_video(frame)
+        self._emit_t += due * period
 
     def _gfx_state(self):
         # 字幕条滑入/滑出
