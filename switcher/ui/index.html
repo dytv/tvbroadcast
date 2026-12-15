@@ -448,6 +448,85 @@
   .rp-main{flex:1;display:flex;flex-direction:column;min-width:0;background:#080a0d}
   .rp-main video{flex:1;width:100%;min-height:0;background:#000;object-fit:contain}
   .rp-name{padding:7px 10px;font-size:12px;color:#8b95a5;border-top:1px solid #232b36}
+
+  /* ===== 浅色弹层主题：所有弹出面板统一白底深字，醒目不刺眼 ===== */
+  .up,.maint,.lp,.hp-box,.mp-box,.rp-box{background:#fff!important;border-color:#cfd7e2!important;
+      box-shadow:0 20px 52px rgba(15,23,35,.30),0 0 0 1px rgba(15,23,35,.06)!important;color:#1f2733}
+  .hp,.mp,.rp{background:rgba(13,20,30,.45)!important}
+  .up-h b,.lp-h b,.hp-hd b,.maint-h{color:#0f1b2a!important}
+  .up-tip,.up-msg,.maint-info,.mp-hint,.hp-hd .sub,.hp-doc .tip,.rp-name,.maint-author,.fm-empty{color:#5b6675!important}
+  .lp-x{color:#7a8494!important}
+  .lp-x:hover{color:#c62828!important}
+  /* 弹层里的输入控件 */
+  .up input,.up select,.lp input,.lp select,.lp textarea,.maint input,.maint select,
+  .maint-sec input,.fm-list,.push-row input,.af-row select,.urlrow input{
+      background:#fff!important;border-color:#cfd7e2!important;color:#1f2733!important}
+  .urlrow input{color:#1b4f7a!important}
+  .lp-img .prev{background-color:#f6f8fb!important;border-color:#dde3ec!important}
+  /* 弹层里的按钮 */
+  .lp-btn,.maint-btn,.cpbtn,.fm-tab,.maint-grid .t,.rp-item .dl{
+      background:#f3f5f9!important;border-color:#c9d2dd!important;color:#31404f!important}
+  .lp-btn:hover,.maint-btn:hover,.fm-tab.on,.rp-item .dl:hover{
+      background:#e6eefa!important;border-color:#7ba7d8!important;color:#12335c!important}
+  .cpbtn.ok{background:#eaf7ef!important;border-color:#9ad3b0!important;color:#0f8a45!important}
+  .fm-item button,.rp-item .del{background:#fdeeee!important;border-color:#f0bcbc!important;color:#c62828!important}
+  .fm-item button:hover,.rp-item .del:hover{background:#f9dede!important;border-color:#d98b8b!important;color:#a31515!important}
+  /* 帮助面板 */
+  .hp-hd,.hp-nav{border-color:#e3e8f0!important}
+  .hp-nav button{color:#415064!important}
+  .hp-nav button:hover{background:#f0f4fa!important;color:#0f1b2a!important}
+  .hp-nav button.on{background:#e6f0fb!important;color:#0b62a8!important}
+  .hp-doc{color:#33404f!important}
+  .hp-doc h4{color:#0f1b2a!important}
+  .hp-doc b{color:#1b2430!important}
+  .hp-doc em{color:#0b62a8!important}
+  .hp-doc code{background:#f2f5f9!important;border-color:#dde3ec!important;color:#0b62a8!important}
+  .hp-doc th,.hp-doc td{border-color:#dde3ec!important}
+  .hp-doc th{background:#eef2f7!important;color:#25313f!important}
+  .hp-doc hr{border-top-color:#e3e8f0!important}
+  .hp-warn{background:#fff4f4!important;border-color:#f0b0b0!important;color:#9d1d1d!important}
+  .hp-warn b{color:#b71c1c!important}
+  .hp-warn u{color:#0b62a8!important}
+  /* 维护面板 */
+  .maint-sec{border-top-color:#e3e8f0!important}
+  .maint-sec label{color:#5b6675!important}
+  .fm-list{background:#fbfcfe!important}
+  .fm-item{border-bottom-color:#eef1f6!important}
+  .fm-item span.n{color:#24313f!important}
+  .fm-item span.s{color:#7a8494!important}
+  .maint-author{border-top-color:#e3e8f0!important}
+  /* 码流监测 */
+  .mp-prev{background:#0b0e13!important;border-color:#dde3ec!important}
+  .mp-prev .moff{color:#8a94a3!important}
+  .mp-st{background:#f7f9fc!important;border-color:#dde3ec!important;color:#415064!important}
+  .mp-side.on .mp-st{color:#0f8a45!important}
+  .mp-side.err .mp-st{color:#c62828!important}
+  /* 录制回放 */
+  .rp-side{border-right-color:#e3e8f0!important}
+  .rp-bar{border-bottom-color:#e3e8f0!important}
+  .rp-item{color:#2b3948!important}
+  .rp-item:hover{background:#f2f6fb!important}
+  .rp-item.on{background:#e7f1fd!important;border-color:#9cc4ea!important;color:#0f2b47!important}
+  .rp-item .sz{color:#7a8494!important}
+  .rp-main{background:#0b0e13!important}
+  .rp-name{border-top-color:#e3e8f0!important}
+  /* 提示条 */
+  .toast{background:#fff!important;border-color:#cfd7e2!important;color:#1f2733!important;
+      box-shadow:0 12px 30px rgba(15,23,35,.25)!important}
+  /* 弹层标题条：白底上给深色标题留出呼吸空间，且不被 flex 压扁 */
+  .mp-box>.up-h,.rp-box>.up-h{flex:none;padding:10px 14px;border-bottom:1px solid #e3e8f0}
+  .mp-box,.rp-box{max-height:92vh}
+  .mp-body,.rp-body{min-height:0}
+  /* 弹层内的实心按钮（保存账号密码 / 开启预览 / 批量上传…）改浅色 */
+  .up .t,.maint .t,.lp .t,.hp-box .t,.mp-box .t,.rp-box .t{
+      background:#f2f5fa!important;border-color:#c9d2dd!important;color:#31404f!important}
+  .up .t:hover,.maint .t:hover,.lp .t:hover,.hp-box .t:hover,.mp-box .t:hover,.rp-box .t:hover{
+      background:#e6eefa!important;border-color:#7ba7d8!important;color:#12335c!important}
+  .up .t.on,.maint .t.on,.lp .t.on,.hp-box .t.on,.mp-box .t.on,.rp-box .t.on{
+      background:#dcebfb!important;border-color:#8fbfe8!important;color:#0b62a8!important}
+  .mp-box .pbtn{background:#f2f5fa!important;border-color:#c9d2dd!important;color:#31404f!important}
+  .mp-box .pbtn:hover{background:#e6eefa!important;border-color:#7ba7d8!important;color:#12335c!important}
+  .mp-box .pbtn.on{background:#eaf7ef!important;border-color:#9ad3b0!important;color:#0f8a45!important}
 </style>
 </head>
 <body>
