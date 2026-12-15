@@ -1837,26 +1837,64 @@ $("btn-ftb").onclick = () => cmd("/api/ftb", {on: !(state && state.ftb)});
 $("btn-rec").onclick = () => cmd("/api/record", {on: !(state && state.output.recording)});
 $("btn-clock").onclick = () => cmd("/api/key", {name:"clock", on: !(state && state.keys && state.keys.clock)});
 
-/* ---------- 控制端监听 PGM 声音 ---------- */
-let audioEl = null, audioOn = false, audioTimer = null;
+/* ---------- 控制端监听 PGM 声音（低延迟 PCM 直连） ---------- */
+let audioOn = false, audioAbort = null, audioCtx = null, audioNext = 0, audioGen = 0;
 function listenStop() {
-  audioOn = false;
-  clearTimeout(audioTimer); audioTimer = null;
-  if (audioEl) { try { audioEl.pause(); audioEl.src = ""; } catch(e){} audioEl = null; }
+  audioOn = false; audioGen++;
+  if (audioAbort) { try { audioAbort.abort(); } catch(e){} audioAbort = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch(e){} audioCtx = null; }
+  audioNext = 0;
   $("btn-listen").classList.remove("on");
   $("listen-txt").textContent = "监听 PGM";
 }
-function listenStart() {
+async function listenStart() {
   listenStop();
   audioOn = true;
-  audioEl = new Audio("/stream/pgm.mp3?t=" + Date.now());
-  audioEl.preload = "none";
-  audioEl.play().catch(() => {});
+  const gen = ++audioGen;
   $("btn-listen").classList.add("on");
   $("listen-txt").textContent = "停止监听";
-  // 流断开时自动续接
-  audioEl.onerror = () => { if (!audioOn) return; audioTimer = setTimeout(listenStart, 1500); };
-  audioEl.onended = () => { if (!audioOn) return; audioTimer = setTimeout(listenStart, 800); };
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+  } catch(e) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  audioNext = 0;
+  const ac = audioCtx;
+  const rate = ac.sampleRate;
+  audioAbort = new AbortController();
+  try {
+    const resp = await fetch("/stream/pgm.pcm?t=" + Date.now(), {signal: audioAbort.signal, cache: "no-store"});
+    if (!resp.ok || !resp.body) throw new Error("no body");
+    const reader = resp.body.getReader();
+    let carry = new Uint8Array(0);
+    while (audioOn && gen === audioGen) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      // 拼上上一块残留的半个采样
+      let buf;
+      if (carry.length) { buf = new Uint8Array(carry.length + value.length); buf.set(carry,0); buf.set(value, carry.length); }
+      else buf = value;
+      const nsamp = Math.floor(buf.length / 4) * 4;      // 16bit 立体声，每采样 4 字节
+      carry = buf.slice(nsamp);
+      if (!nsamp) continue;
+      const n = nsamp / 4;
+      const i16 = new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + nsamp));
+      const ab = ac.createBuffer(2, n, rate);
+      const L = ab.getChannelData(0), R = ab.getChannelData(1);
+      for (let i = 0; i < n; i++) { L[i] = i16[i*2] / 32768; R[i] = i16[i*2+1] / 32768; }
+      const src = ac.createBufferSource();
+      src.buffer = ab; src.connect(ac.destination);
+      const now = ac.currentTime;
+      let t = Math.max(now + 0.06, audioNext);
+      if (t - now > 0.30) t = now + 0.06;               // 积压过多就丢弃追上，保持低延迟
+      src.start(t);
+      audioNext = t + ab.duration;
+    }
+  } catch(e) {
+    // 断开或出错：稍后自动重连
+    if (audioOn && gen === audioGen) setTimeout(() => { if (audioOn) listenStart(); }, 1200);
+  }
 }
 $("btn-listen").onclick = () => { audioOn ? listenStop() : listenStart(); };
 window.addEventListener("beforeunload", listenStop);

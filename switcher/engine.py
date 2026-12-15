@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import subprocess
 import time
@@ -350,6 +351,8 @@ class Switcher:
         # 每帧对应的采样数（25fps → 1920），画面与声音按帧 1:1 输出，永不漂移
         self._ablock = max(256, int(round(self.rate / float(self.fps))))
         self._emit_t = 0.0     # 下一帧应该送出的时刻（用于严格 25 帧/秒送帧）
+        self._pcm_subs = []    # 控制端低延迟监听的订阅队列
+        self._pcm_lock = threading.Lock()
         # 调音台通道：0=USB 声卡(现场调音台)，1..n=各路信号，n+1=本地音频文件
         self.nch = n + 2
         self.gains = [1.0] * self.nch
@@ -909,6 +912,35 @@ class Switcher:
         """电平表：快起慢落。"""
         return peak if peak > cur else cur * 0.82 + peak * 0.18
 
+    # ---------------- 控制端低延迟监听 ----------------
+    def add_pcm_listener(self, maxsize=8):
+        """登记一个监听者：每 40ms 收到一块与播出完全相同的 PCM（s16le 立体声）。
+
+        直接复用混音结果，不走 MP3 编码和浏览器播放缓冲，切换后约 0.1 秒就听到新信号。
+        """
+        q = queue.Queue(maxsize=maxsize)
+        with self._pcm_lock:
+            self._pcm_subs.append(q)
+        return q
+
+    def remove_pcm_listener(self, q):
+        with self._pcm_lock:
+            if q in self._pcm_subs:
+                self._pcm_subs.remove(q)
+
+    def _publish_pcm(self, pcm):
+        with self._pcm_lock:
+            subs = list(self._pcm_subs)
+        for q in subs:
+            try:
+                q.put_nowait(pcm)
+            except queue.Full:          # 客户端跟不上就丢最旧的，绝不拖慢混音
+                try:
+                    q.get_nowait()
+                    q.put_nowait(pcm)
+                except Exception:       # noqa: BLE001
+                    pass
+
     def _audio_loop(self):
         """按真实时间每 40ms 混一块送出（与画面同长度）。
 
@@ -925,6 +957,7 @@ class Switcher:
                 time.sleep(period)
                 continue
             self.out.write_audio(pcm)
+            self._publish_pcm(pcm)
             nxt += period
             d = nxt - time.monotonic()
             if d > 0:

@@ -527,7 +527,8 @@ class Handler(BaseHTTPRequestHandler):
         if tok and a.get("token") and secrets.compare_digest(tok, a["token"]):
             p = u.path
             if (p in ("/u", "/upload", "/api/uploads", "/api/audios", "/api/videos", "/api/vtr_file")
-                    or p.startswith("/api/upload") or p.startswith("/live/") or p.startswith("/assets/")):
+                    or p.startswith("/api/upload") or p.startswith("/live/") or p.startswith("/assets/")
+                    or p.startswith("/stream/")):
                 return True
         hdr = self.headers.get("Authorization") or ""
         if hdr.startswith("Basic "):
@@ -649,6 +650,8 @@ class Handler(BaseHTTPRequestHandler):
             name = path.rsplit("/", 1)[-1]
             if name in ("pgm.mp3", "audio.mp3"):
                 return self._audio_stream()
+            if name == "pgm.pcm":
+                return self._pcm_stream()
             if name in ("mon1.mjpg", "mon2.mjpg"):
                 return self._mon_stream(0)
             return self._mjpeg(name.replace(".mjpg", ""))
@@ -1124,6 +1127,39 @@ class Handler(BaseHTTPRequestHandler):
                 relay.remove(sub)
             except Exception:
                 pass
+
+    def _pcm_stream(self):
+        """控制端监听（低延迟）：直接下发混音 PCM，浏览器用 WebAudio 边收边播。
+
+        不走 MP3 编码、不经过 <audio> 的播放缓冲，切换信号后约 0.1 秒就能听到新声音。
+        """
+        engine = self.engine
+        add = getattr(engine, "add_pcm_listener", None)
+        if add is None:
+            return self._json({"ok": False, "error": "no audio"}, 404)
+        q = add()
+        rate = int(getattr(engine, "rate", 48000))
+        ch = int(getattr(engine, "channels", 2))
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-pcm")
+            self.send_header("X-Sample-Rate", str(rate))
+            self.send_header("X-Channels", str(ch))
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            while True:
+                try:
+                    data = q.get(timeout=15)
+                except Exception:
+                    continue
+                self.wfile.write(data)
+                self.wfile.flush()
+        except Exception:
+            pass
+        finally:
+            engine.remove_pcm_listener(q)
 
     def _audio_stream(self):
         """PGM 声音给控制端听（MP3 流）。"""

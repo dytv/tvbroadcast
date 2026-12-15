@@ -688,7 +688,7 @@ class AudioSource:
         if self._q is None or self.paused or not self._run.is_set():
             return None
         try:
-            if self._q.qsize() > 8:            # 严重积压：一次性丢掉多余的，只留 2 块
+            if self._q.qsize() > 6:            # 积压超过 0.24 秒：一次性丢掉多余的，只留 2 块
                 while self._q.qsize() > 2:
                     self._q.get_nowait()
         except Exception:  # noqa: BLE001
@@ -711,7 +711,7 @@ class AudioSource:
         import queue as _q
 
         block_bytes = int(self.rate * 2 * 2 * self.BLOCK_MS / 1000)
-        self._q = _q.Queue(maxsize=12)
+        self._q = _q.Queue(maxsize=8)
         backoff = 0.5
         while not self._stop.is_set():
             if not self._run.is_set():        # 待机：不拉进程，等起播命令

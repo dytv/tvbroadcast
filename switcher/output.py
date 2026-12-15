@@ -37,7 +37,7 @@ class AudioFeed:
     def __init__(self, rate=48000, channels=2):
         self.rate = rate
         self.channels = channels
-        self.q = Queue(maxsize=40)     # 约 1.6 秒缓冲，正常情况下根本用不到，避免动不动就丢块
+        self.q = Queue(maxsize=5)      # 约 0.2 秒，够吸收抖动，又不会让声音滞后画面
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind(("127.0.0.1", 0))
@@ -55,7 +55,12 @@ class AudioFeed:
                 return
             self.connected = True
             try:
-                conn.settimeout(5)
+                # 发送缓冲压到 32KB（约 170ms）：内核里堆不下几秒钟的旧声音
+                try:
+                    conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 32768)
+                except Exception:  # noqa: BLE001
+                    pass
+                conn.settimeout(0.5)
                 while not self._stop.is_set():
                     try:
                         data = self.q.get(timeout=0.5)
@@ -63,7 +68,15 @@ class AudioFeed:
                         continue
                     if data is None:
                         break
-                    conn.sendall(data)
+                    try:
+                        conn.sendall(data)
+                    except socket.timeout:
+                        # 编码器没跟上：这一块丢掉，绝不把旧声音越积越多
+                        try:
+                            while True:
+                                self.q.get_nowait()
+                        except Exception:  # noqa: BLE001
+                            pass
             except Exception:
                 pass
             finally:
@@ -451,7 +464,7 @@ class ProgramOutput:
                "-s", f"{self.w}x{self.h}", "-r", str(self.fps), "-i", "pipe:0"]
         if self.feed:
             cmd += ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels),
-                    "-i", f"tcp://127.0.0.1:{self.feed.port}"]
+                    "-i", f"tcp://127.0.0.1:{self.feed.port}?recv_buffer_size=32768"]
         cmd += ["-map", "0:v"]
         if self.feed:
             cmd += ["-map", "1:a"]
