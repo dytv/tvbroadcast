@@ -320,7 +320,13 @@ sudo systemctl start switcher
 
 ### 9.4 从本仓库的发布包安装
 
-仓库 Release 里附 `switcher-src-<版本>.tar.gz`（纯代码，无素材无配置），解压后 `sudo bash install.sh` 即可。
+GitHub 的 Releases 页面附 `switcher-v<版本>-src.tar.gz`（纯代码，无素材无配置），下载解压后 `sudo bash install.sh` 即可：
+
+```bash
+wget https://github.com/dytv/tvbroadcast/releases/download/v1.0.0/switcher-v1.0.0-src.tar.gz
+mkdir -p ~/switcher-src && tar xzf switcher-v1.0.0-src.tar.gz -C ~/switcher-src
+sudo bash ~/switcher-src/install.sh
+```
 
 ### 9.5 服务器端自备份（现场已配）
 
@@ -328,9 +334,9 @@ sudo systemctl start switcher
 
 | 文件 | 内容 | 体积 |
 |---|---|---|
-| `switcher-full-<日期>.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 460 MB |
-| `switcher-src-<日期>.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4 MB |
-| `SHA256SUMS` | 上面两个文件的校验值 | — |
+| `switcher-full-v<版本>-<日期>.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 540 MB |
+| `switcher-v<版本>-src.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4.2 MB |
+| `SHA256SUMS-v<版本>` | 上面两个文件的校验值 | — |
 
 重新做一份备份：
 
