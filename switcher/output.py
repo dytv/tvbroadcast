@@ -453,8 +453,10 @@ class ProgramOutput:
                "-f", "rawvideo", "-pix_fmt", "bgr24",
                "-s", f"{self.w}x{self.h}", "-r", str(self.fps), "-i", "pipe:0"]
         if self.feed:
+            # 声音也用真实到达时间打时间戳，和画面同一条时间轴，混流时不会互相等待
             cmd += ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels),
                     "-probesize", "4096", "-analyzeduration", "0",
+                    "-use_wallclock_as_timestamps", "1",
                     "-i", f"tcp://127.0.0.1:{self.feed.port}"]
         cmd += ["-map", "0:v"]
         if self.feed:
@@ -466,6 +468,9 @@ class ProgramOutput:
         if self.feed:
             cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", str(self.rate)]
         cmd += ["-fps_mode", "passthrough"]     # 不再补帧/丢帧，画面按真实时间戳走
+        # 混流缓冲默认最多等 10 秒：一旦某一路暂时没数据，另一路会被压住，声音就整体迟到。
+        # 直播场景不能等，压到 0.1 秒。
+        cmd += ["-max_interleave_delta", "100000"]
 
         # 主编码器只往本地 relay 吐 FLV：推流、录制都是各自独立的订阅进程，开关互不影响
         try:
