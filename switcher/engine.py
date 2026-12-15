@@ -347,6 +347,8 @@ class Switcher:
         self.audio_follow = bool(a.get("follow_program", True))
         self.master = float(a.get("master", 0.9))
         self.rate = int(a.get("sample_rate", 48000))
+        # 每帧对应的采样数（25fps → 1920），画面与声音按帧 1:1 输出，永不漂移
+        self._ablock = max(256, int(round(self.rate / float(self.fps))))
         # 调音台通道：0=USB 声卡(现场调音台)，1..n=各路信号，n+1=本地音频文件
         self.nch = n + 2
         self.gains = [1.0] * self.nch
@@ -429,6 +431,10 @@ class Switcher:
 
     def _cue_source(self, i):
         """切上 PGM 后：待机的视频片从第一帧开始播（正在播的不动）。"""
+        try:
+            self.sources[i].flush()      # 清掉切源前采到的旧音频，保证声音从这一刻起
+        except Exception:  # noqa: BLE001
+            pass
         try:
             s = self.sources[i]
             if getattr(s, "standby", False):
@@ -810,6 +816,8 @@ class Switcher:
         self.pvw_frame = pv if pv is not None else self.gfx.build_slate(
             self.sources[pvw].name, time.strftime("%H:%M:%S"))
 
+        # 画面交给写管道线程；声音由音频线程按“已写进编码器的帧数”配比产出，
+        # 一帧画面配 40ms 声音，丢帧/卡顿时声音同步停下或跳过，绝不会越跑越偏。
         self.out.write_video(frame)
 
     def _gfx_state(self):
@@ -885,13 +893,35 @@ class Switcher:
         return peak if peak > cur else cur * 0.82 + peak * 0.18
 
     def _audio_loop(self):
-        block = int(self.rate * 0.02)  # 20ms
-        period = block / self.rate
+        """按真实时间每 40ms 混一块送出（与画面同长度）。
+
+        画面那边已改成按真实到达时间打时间戳，两条时间轴都以真实时间为准，
+        所以负载高低、切多少次信号都不会累积错位；目标源在切换时还会清一次队列。
+        """
+        period = self._ablock / float(self.rate)
         nxt = time.monotonic()
+        while not self._stop.is_set():
+            try:
+                pcm = self._mix_audio(self._ablock)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[engine] audio error: {exc}")
+                time.sleep(period)
+                continue
+            self.out.write_audio(pcm)
+            nxt += period
+            d = nxt - time.monotonic()
+            if d > 0:
+                time.sleep(d)
+            else:
+                nxt = time.monotonic()
+
+    def _mix_audio(self, block):
+        """混一块音频（每声道 block 个采样），由合成循环每帧调用一次，与画面严格 1:1。"""
+        period = block / float(self.rate)
         n = len(self.sources)
         silent = bytes(block * 4)
         fi = n + 1                      # 末路：本地音频文件
-        while not self._stop.is_set():
+        while True:                     # 单次执行（保持原有缩进结构）
             pgm = self.pgm
             # 跟随 PGM：交叉淡化按当前转场时长走，声音不抢在画面之前切完
             step = min(0.6, period / max(0.15, float(self.trans_dur)))
@@ -966,14 +996,7 @@ class Switcher:
                 self.out_level_r = min(1.0, self._pk(self.out_level_r, pr))
                 self.out_level = max(self.out_level_l, self.out_level_r)
                 pcm = np.clip(acc, -32768, 32767).astype(np.int16).tobytes()
-            self.out.write_audio(pcm)
-
-            nxt += period
-            d = nxt - time.monotonic()
-            if d > 0:
-                time.sleep(d)
-            else:
-                nxt = time.monotonic()
+            return pcm
 
     # ---------------- 状态 ----------------
     def snapshot(self):

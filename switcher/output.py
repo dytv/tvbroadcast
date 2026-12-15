@@ -37,7 +37,7 @@ class AudioFeed:
     def __init__(self, rate=48000, channels=2):
         self.rate = rate
         self.channels = channels
-        self.q = Queue(maxsize=80)
+        self.q = Queue(maxsize=6)      # 只留约 120ms，多了就丢旧的，绝不让声音越排越晚
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind(("127.0.0.1", 0))
@@ -447,10 +447,14 @@ class ProgramOutput:
             self.feed = AudioFeed(self.rate, self.channels)
 
         cmd = [FFMPEG, "-hide_banner", "-loglevel", "warning", "-y",
+               # 按到达的真实时间打时间戳：机器忙、出帧慢时画面时间轴照样跟着真实时间走，
+               # 不会比音频越跑越慢（声画不同步的根子就在这里）
+               "-use_wallclock_as_timestamps", "1", "-fflags", "+genpts",
                "-f", "rawvideo", "-pix_fmt", "bgr24",
                "-s", f"{self.w}x{self.h}", "-r", str(self.fps), "-i", "pipe:0"]
         if self.feed:
             cmd += ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels),
+                    "-probesize", "4096", "-analyzeduration", "0",
                     "-i", f"tcp://127.0.0.1:{self.feed.port}"]
         cmd += ["-map", "0:v"]
         if self.feed:
@@ -461,6 +465,7 @@ class ProgramOutput:
                 "-g", str(self.gop), "-sc_threshold", "0"]
         if self.feed:
             cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", str(self.rate)]
+        cmd += ["-fps_mode", "passthrough"]     # 不再补帧/丢帧，画面按真实时间戳走
 
         # 主编码器只往本地 relay 吐 FLV：推流、录制都是各自独立的订阅进程，开关互不影响
         try:

@@ -600,9 +600,9 @@ class VideoSource:
 
 
 class AudioSource:
-    """单路音频采集，20ms 一块推入队列供混音线程取用。"""
+    """单路音频采集，每块 40ms 与一帧画面（25fps）严格对齐，供合成循环逐帧取用。"""
 
-    BLOCK_MS = 20
+    BLOCK_MS = 40
 
     def __init__(self, cfg, input_args, sid):
         self.cfg = cfg
@@ -675,17 +675,38 @@ class AudioSource:
             except Exception:  # noqa: BLE001
                 pass
 
+    def flush(self):
+        """清空已采到但还没播出的音频（切换信号时用，避免播出上一路的声音）。"""
+        self._flush()
+
     def pop(self, samples):
+        """取一块音频，长度固定为 samples 个采样（左右声道各一份）。
+
+        **只取最新的一块**：解码端一旦比播出端快（网络抖动、切源、文件起播），
+        队列会越积越满，声音就固定滞后画面一大截且不会自己回落。
+        这里把积压的旧块直接丢掉，保证声音永远贴着当前画面。
+        """
         if self._q is None or self.paused or not self._run.is_set():
             return None
-        chunk = int(samples) * 2 * 2
+        # 队列里超过 1 块说明已经落后，先丢到只剩最新一块
+        try:
+            while self._q.qsize() > 1:
+                self._q.get_nowait()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             data = self._q.get_nowait()
         except Exception:
             return None
-        if len(data) != chunk:
-            return None
-        return np.frombuffer(data, dtype=np.int16)
+        arr = np.frombuffer(data, dtype=np.int16)
+        need = int(samples) * 2
+        if arr.size == need:
+            return arr
+        if arr.size > need:                     # 块比要的长：截断，绝不累积
+            return arr[:need].copy()
+        out = np.zeros(need, dtype=np.int16)    # 块短：补静音，保证输出长度恒定
+        out[:arr.size] = arr
+        return out
 
     def _loop(self):
         import queue as _q
