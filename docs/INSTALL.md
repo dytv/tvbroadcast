@@ -1,5 +1,7 @@
 # 安装、迁移与重装手册
 
+> 适用于 **v1.1.0 定版**（2026-12-16）。文中命令里的版本号换成你手头的版本即可。
+
 本文写给两种人：**第一次在新机器上装这套系统的人**，和**系统坏了要重装/换机的人**。
 按顺序做，第 1–8 节是全新安装，第 9–10 节是迁移、备份恢复和升级。
 
@@ -318,33 +320,42 @@ sudo systemctl start switcher
 
 `config.json`、`assets/`、`recordings/` 都不在代码目录里，重装代码不会碰它们。
 
-### 9.4 从本仓库的发布包安装
+### 9.4 从本仓库的发布包安装（新机器最省事的做法）
 
-GitHub 的 Releases 页面附 `switcher-v<版本>-src.tar.gz`（纯代码，无素材无配置），下载解压后 `sudo bash install.sh` 即可：
+GitHub 的 Releases 页面附 `switcher-v<版本>-src.tar.gz`（纯代码，无素材无配置）。当前定版 **v1.1.0**：
 
 ```bash
-wget https://github.com/dytv/tvbroadcast/releases/download/v1.0.0/switcher-v1.0.0-src.tar.gz
-mkdir -p ~/switcher-src && tar xzf switcher-v1.0.0-src.tar.gz -C ~/switcher-src
-sudo bash ~/switcher-src/install.sh
+wget https://github.com/dytv/tvbroadcast/releases/download/v1.1.0/switcher-v1.1.0-src.tar.gz
+mkdir -p ~/switcher-src && tar xzf switcher-v1.1.0-src.tar.gz -C ~/switcher-src
+sudo bash ~/switcher-src/install.sh          # 默认装到 /home/<当前用户>/switcher
 ```
+
+没有外网时，直接把服务器 `/home/dytv/backups/switcher-v1.1.0-src.tar.gz` 拷到 U 盘，
+
+```powershell
+scp dytv@192.168.20.102:/home/dytv/backups/switcher-v1.1.0-src.tar.gz .
+```
+
+同样 `tar xzf` 后跑 `install.sh`。
 
 ### 9.5 服务器端自备份（现场已配）
 
-现场服务器 `/home/dytv/backups/` 里常备两份归档：
+现场服务器 `/home/dytv/backups/` 里常备两份归档，命名规则固定为 `switcher-<类型>-v<版本>-<日期>.tar.gz`：
 
-| 文件 | 内容 | 体积 |
+| 文件 | 内容 | 体积（v1.1.0） |
 |---|---|---|
-| `switcher-full-v<版本>-<日期>.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 540 MB |
-| `switcher-v<版本>-src.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4.2 MB |
-| `SHA256SUMS-v<版本>` | 上面两个文件的校验值 | — |
+| `switcher-full-v1.1.0-20261216.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 320 MB |
+| `switcher-v1.1.0-src.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4.2 MB |
+| `SHA256SUMS-v1.1.0` | 上面两个文件的校验值 | — |
 
-重新做一份备份：
+重新做一份备份（改动上线后都建议做）：
 
 ```bash
 cd ~
-tar czf backups/switcher-full-$(date +%Y%m%d).tar.gz \
+tar czf backups/switcher-full-v1.1.0-$(date +%Y%m%d).tar.gz \
     --exclude='switcher/__pycache__' --exclude='*.pyc' switcher
-cd backups && sha256sum *tar.gz > SHA256SUMS
+cp ~/switcher-src/dist/switcher-v1.1.0-src.tar.gz backups/
+cd backups && sha256sum switcher-*v1.1.0* > SHA256SUMS-v1.1.0
 ```
 
 从全量归档恢复（换机、误删、硬盘故障都用这个）：
@@ -352,9 +363,9 @@ cd backups && sha256sum *tar.gz > SHA256SUMS
 ```bash
 sudo systemctl stop switcher
 cd /home/dytv
-mv switcher switcher.old.$(date +%F)          # 先留旧目录
-tar xzf backups/switcher-full-20261213.tar.gz # 还原出 switcher/
-ls switcher/{config.json,assets,recordings}   # 确认数据在
+mv switcher switcher.old.$(date +%F)                  # 先留旧目录，确认无误再删
+tar xzf backups/switcher-full-v1.1.0-20261216.tar.gz  # 还原出 switcher/
+ls switcher/{config.json,assets,recordings}           # 确认数据在
 # 设备号/推流地址若与新机器不同，改 config.json
 sudo systemctl start switcher
 ```
@@ -362,9 +373,22 @@ sudo systemctl start switcher
 只想要代码不想带素材时，用 4 MB 的源码包：
 
 ```bash
-mkdir -p ~/switcher-src && tar xzf backups/switcher-src-20261213.tar.gz -C ~/switcher-src
+mkdir -p ~/switcher-src && tar xzf backups/switcher-v1.1.0-src.tar.gz -C ~/switcher-src
 sudo bash ~/switcher-src/install.sh
 ```
+
+### 9.6 恢复后的 30 秒自检
+
+```bash
+systemctl is-active switcher                       # active
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
+ss -lntp | grep 8765                               # 监听中
+ps -ef | grep -c '[f]fmpeg'                        # 8~10
+journalctl -u switcher -n 30 --no-pager            # 无 Traceback / ImportError
+```
+
+浏览器再确认三件事：多画面 8 格逐个出图、切一次信号画面与声音同时切换、点【开始录制】10 秒后
+`recordings/` 下有新文件。
 
 ---
 

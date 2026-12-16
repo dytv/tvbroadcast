@@ -1,6 +1,6 @@
 # 八路直播导播系统
 
-**当前版本：v1.0.1（2026-12-15 音视频同步修复）**
+**当前版本：v1.1.0（2026-12-16 定版 · 音视频同步定稿）**
 
 纯软件导播台。4 路 SDI 采集 + 2 路本地视频 + 2 路网络流，共 8 路信号切换；带字幕/台标/全屏图包装、10 路音频调音台、三路推流、本地录制与回放。导播在局域网浏览器里点点鼠标就完成全部操作，控制端不装任何客户端。
 
@@ -22,7 +22,7 @@
 | 切换 | PVW/PGM 双窗口，CUT / MIX / DIP / WIPE 四种转场，时长可调，AUTO，FTB |
 | 多画面 | 8 格，单击预监、双击直切，键盘 1–8 / 空格 / A / B |
 | 字幕包装 | 9 个槽位（左上·右上·台标 / 左下·右下·全屏1 / 中上·中下·全屏2），每槽独立开关、属性、上下微调；台标与全屏为图片槽 |
-| 音频 | 10 路调音台（USB 声卡 + SDI1–4 + VTR1/2 + NET1/2 + 本地文件），每路推子与开关，跟随 PGM，PGM 监听 |
+| 音频 | 10 路调音台（USB 声卡 + SDI1–4 + VTR1/2 + NET1/2 + 本地文件），每路推子与开关，跟随 PGM，PGM 监听（PCM 直连，约 60ms 起播） |
 | 音量监视 | PGM 左右声道三色音量柱（绿/黄/红 EBU 色阶）带 dB 刻度 |
 | 推流 | 三路独立开关，RTMP / SRT / RTSP 按地址自动选封装，`-c copy` 直通 |
 | 码流监测 | 弹层预览 + 两条 HTTP-FLV 地址（高清/低码），关掉即断流 |
@@ -54,7 +54,8 @@ sudo apt install -y ffmpeg python3 python3-numpy python3-pil qrencode \
                     fonts-noto-cjk alsa-utils v4l-utils
 
 git clone https://github.com/dytv/tvbroadcast.git ~/switcher-src
-sudo bash ~/switcher-src/install.sh          # 默认装到 /home/<你>/switcher
+cd ~/switcher-src && git checkout v1.1.0      # 锁定定版，避免拉到开发中的提交
+sudo bash install.sh          # 默认装到 /home/<你>/switcher
 ```
 
 然后浏览器打开 `http://<服务器IP>:8765`，默认账号 `admin` / `admin888`，登录后立刻在【维护】里改密码。
@@ -124,13 +125,18 @@ install.sh                一键安装脚本
 
 ---
 
-## 备份
+## 备份与恢复
 
-- 代码与文档：本仓库（GitHub）
-- 现场服务器：`/home/dytv/backups/` 下有两份自动打包的归档——
-  `switcher-full-<日期>.tar.gz`（运行目录全量：代码 + 配置 + 素材 + 录制）与
-  `switcher-src-<日期>.tar.gz`（纯源码发布包，4 MB，适合拷到新机器），附 `SHA256SUMS`。
-- 恢复步骤见 [docs/INSTALL.md](docs/INSTALL.md) 第 9 节。
+三处存档，任选其一都能把系统还原回来：
+
+| 位置 | 内容 | 用途 |
+|---|---|---|
+| GitHub 本仓库（tag `v1.1.0` + Release 的 `switcher-v1.1.0-src.tar.gz`） | 代码、文档、配置模板、一键安装脚本 | 新装、换机、审阅 |
+| 现场服务器 `/home/dytv/backups/switcher-full-v1.1.0-<日期>.tar.gz` | 运行目录全量：代码 + `config.json` + 素材 + 录制 | 误删/硬盘故障后原地恢复 |
+| 现场服务器 `/home/dytv/backups/switcher-v1.1.0-src.tar.gz` | 纯源码包（4 MB，可拷 U 盘） | 断网新机器安装 |
+
+完整步骤：**新装**见 [docs/INSTALL.md](docs/INSTALL.md) 第 1–8 节，**换机/重装/从备份恢复**见第 9 节，
+恢复后的 30 秒自检命令也写在第 9.6 节。
 
 ---
 

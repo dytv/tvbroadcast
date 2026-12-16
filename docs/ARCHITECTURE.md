@@ -115,8 +115,9 @@ FLV 进本机 `FlvRelay`（一个内存环形缓冲 + HTTP-FLV 分发器），�
         ▼
    混音器：10 路 × 推子(trim) × 开关(mute) × 跟随PGM 逻辑
         ▼
-   ├─ AAC 48k 立体声 → 编码 FFmpeg → 节目音轨
-   └─ MP3 128k 立体声 → /stream/pgm.mp3（有人听才编码）
+   ├─ AAC 48k 立体声 → 编码 FFmpeg → 节目音轨（本机 TCP，两端缓冲各 32KB）
+   └─ PCM s16le 原样下发 → /stream/pgm.pcm → 浏览器 WebAudio 边收边播（起播约 60ms）
+      （/stream/pgm.mp3 兼容保留，走 MP3 编码，延迟大，不用于判断同步）
 ```
 
 10 路固定顺序：`USB 声卡 / SDI1–4 / VTR1–2 / NET1–2 / 本地文件`。
@@ -140,7 +141,7 @@ FLV 进本机 `FlvRelay`（一个内存环形缓冲 + HTTP-FLV 分发器），�
 | 录制 | `POST /api/record`、`/api/recording_delete`、`GET /api/recordings` |
 | 维护 | `POST /api/maintain`、`/api/reconnect`、`/api/auth_pass`、`/api/asset_delete` |
 | 素材 | `GET /api/uploads`、`/api/audios`、`/api/videos`、`/api/assets_all`；`POST /api/upload`、`/api/upload_audio`、`/api/upload_video` |
-| 媒体 | `/stream/pgm.mjpg`、`/stream/pvw.mjpg`、`/stream/mv.mjpg`、`/stream/pgm.mp3`、`/live/pgm.flv`、`/live/pgm_low.flv`、`/qr.png` |
+| 媒体 | `/stream/pgm.mjpg`、`/stream/pvw.mjpg`、`/stream/mv.mjpg`、`/stream/pgm.pcm`、`/stream/pgm.mp3`、`/live/pgm.flv`、`/live/pgm_low.flv`、`/qr.png` |
 
 `/qr.png` 是**服务器本地**调 `qrencode` 生成的（不调任何外部接口，断网可用），内容就是服务器自己的局域网地址，手机扫码直连。
 
