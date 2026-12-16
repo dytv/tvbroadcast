@@ -344,7 +344,7 @@ scp dytv@192.168.20.102:/home/dytv/backups/switcher-v1.1.0-src.tar.gz .
 
 | 文件 | 内容 | 体积（v1.1.0） |
 |---|---|---|
-| `switcher-full-v1.1.0-20261216.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 320 MB |
+| `switcher-full-v1.1.0-20261216.tar.gz` | `~/switcher` 全量：代码 + `config.json` + `assets/` + `media/` + `recordings/` | 约 360 MB |
 | `switcher-v1.1.0-src.tar.gz` | 纯源码发布包（switcher / tools / deploy / docs / install.sh / 配置模板） | 约 4.2 MB |
 | `SHA256SUMS-v1.1.0` | 上面两个文件的校验值 | — |
 
