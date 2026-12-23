@@ -1,0 +1,78 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Check dependencies, code and console
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt ruff==0.17.8
+          python -m pip check
+          python -m compileall -q switcher tools tests
+          ruff check --select E9,F63,F7,F82 switcher tools tests
+          bash -n install.sh
+          shellcheck tools/ci-media.sh
+          python -m switcher --help
+          test -s tests/test_switcher.py
+          python -m unittest discover -s tests -v
+      - name: Validate workflows
+        if: matrix.python == '3.14'
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o lint.tar.gz
+          printf '%s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tar.gz' | sha256sum -c
+          tar xzf lint.tar.gz actionlint
+          ./actionlint
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk qrencode
+          python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Eight-input broadcast self-test
+        shell: bash
+        run: bash tools/ci-media.sh 2>&1 | tee media.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: media-log
+          path: media.log
+          retention-days: 7
+          if-no-files-found: error
+  gate:
+    name: CI required
+    if: always()
+    needs: [checks, media]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both jobs to succeed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          MEDIA: ${{ needs.media.result }}
+        run: test "$CHECKS" = success && test "$MEDIA" = success
