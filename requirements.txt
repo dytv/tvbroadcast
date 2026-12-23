@@ -1,24 +1,4 @@
-# 八路直播导播系统 —— 依赖说明
-
-## 运行程序本体（导播主机）
-
-只需要两个 Python 库，Ubuntu 都有 apt 包（见 docs/INSTALL.md）：
-
-- numpy >= 2.0
-- Pillow >= 10.0
-
-另有一个**系统命令**依赖，不在 pip 里：
-
-- `qrencode`（手机扫码上传生成二维码用；`sudo apt install qrencode`）
-
-## 运维脚本（开发机，可选）
-
-`tools/ssh.py`、`tools/deploy.py` 用 paramiko 走 SSH，只在开发/运维机上需要：
-
-- paramiko >= 3.0
-
-需要 pip 安装时：
-
-```bash
-pip3 install -r requirements.txt
-```
+# 运行依赖；FFmpeg、ffprobe、qrencode 和字体见 docs/INSTALL.md。
+# 可选远程运维工具另需 pip install 'paramiko>=3.0'。
+numpy>=2.0
+Pillow>=10.0

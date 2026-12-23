@@ -1,11 +1,13 @@
 """端到端自检：用内置测试信号完整跑一遍切换、转场、键控、录制、监视画面。
 
-用法：python tools/selftest.py [--seconds 14]
+用法：bash tools/ci-media.sh（自动生成测试素材）
 不依赖任何采集卡，可在任何装了 ffmpeg 的机器上验证整条链路。
 """
 
 from __future__ import annotations
 
+import base64
+import secrets
 import json
 import os
 import subprocess
@@ -13,14 +15,17 @@ import sys
 import threading
 import time
 import urllib.request
+import urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from switcher.engine import Switcher          # noqa: E402
-from switcher.server import serve            # noqa: E402
+from switcher.server import Handler, serve            # noqa: E402
 
 PORT = 8766
+PASSWORD = secrets.token_urlsafe(24)
+AUTH = "Basic " + base64.b64encode(f"test:{PASSWORD}".encode()).decode()
 RESULTS = []
 
 
@@ -37,14 +42,14 @@ def api(path, body=None):
     if os.environ.get("SWITCHER_DEBUG"):
         print(f"  · {path} {body}", flush=True)
     req = urllib.request.Request(url, data=data,
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Authorization": AUTH, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=8) as r:
         return json.loads(r.read().decode())
 
 
 def fetch_stream(name, nbytes=80_000):
     url = f"http://127.0.0.1:{PORT}/stream/{name}.mjpg"
-    with urllib.request.urlopen(url, timeout=8) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": AUTH}), timeout=8) as r:
         ctype = r.headers.get("Content-Type", "")
         data = r.read(nbytes)
     return ctype, data
@@ -59,6 +64,10 @@ def main():
         cfg_path = sys.argv[sys.argv.index("--config") + 1]
     cfg = json.load(open(cfg_path, encoding="utf-8"))
     cfg["_base_dir"] = ROOT
+    salt = secrets.token_hex(8)
+    cfg["auth"] = {"user": "test", "salt": salt, "hash": Handler._pw_hash(salt, PASSWORD),
+                   "token": secrets.token_hex(8)}
+    cfg["server"]["host"] = "127.0.0.1"
     cfg["server"]["port"] = PORT
     cfg["server"]["open_browser"] = False
     cfg["output"]["record_dir"] = os.path.join(ROOT, "recordings", "_selftest")
@@ -71,17 +80,22 @@ def main():
     engine.start()
 
     try:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/state", timeout=5):
+                check("匿名请求被拒绝", False)
+        except urllib.error.HTTPError as exc:
+            check("匿名请求被拒绝", exc.code == 401, str(exc.code))
+        api("/api/record", {"on": True})
         time.sleep(5)
         st = api("/api/state")
-        live = [s for s in st["sources"] if s["state"] == "live"]
-        need = [s for s in st["sources"] if s["kind"] in ("v4l2", "file")]
-        if need:
-            ok = all(s["state"] == "live" for s in need)
-            detail = ", ".join(f"{s['id']}:{s['fps']}fps" for s in st["sources"])
-        else:
-            ok = len(live) == len(st["sources"])
-            detail = ", ".join(f"{s['id']}:{s['fps']}fps" for s in st["sources"])
-        check(f"采集与播放信号全部就绪（{len(need) or len(st['sources'])} 路）", ok, detail)
+        ok = len(st["sources"]) == len(cfg["sources"]) > 0 and all(
+            src["state"] == "live" or (
+                src["kind"] == "file" and src["state"] == "paused" and src["standby"]
+                and src["duration"] > 0 and not src["error"]
+            ) for src in st["sources"]
+        )
+        detail = ", ".join(f"{s['id']}:{s['state']}:{s['fps']}fps" for s in st["sources"])
+        check(f"采集与播放信号全部就绪（{len(st['sources'])} 路）", ok, detail)
         check("主输出编码器运行中", st["output"]["state"] == "running", st["output"]["state"])
 
         # 1) 硬切
@@ -126,7 +140,7 @@ def main():
         api("/api/key", {"name": "logo", "on": True})
         time.sleep(0.8)
         st = api("/api/state")
-        check("字幕条/时钟/台标键控已开启", st["keys"]["l3"] and st["keys"]["clock"],
+        check("字幕条/时钟/台标键控已开启", all(st["keys"][key] for key in ("l3", "clock", "logo")),
               f"keys={st['keys']}")
 
         # 6) 字幕叠加
@@ -136,12 +150,14 @@ def main():
 
         # 7) 视频播放控制
         vtr_idx = [i for i, s in enumerate(st["sources"]) if s["id"] == "VTR1"][0]
+        api("/api/vtr", {"i": vtr_idx, "action": "play"})
+        time.sleep(1.5)
         api("/api/vtr", {"i": vtr_idx, "action": "pause"})
         time.sleep(0.6)
         p1 = api("/api/state")["sources"][vtr_idx]
         time.sleep(1.2)
         p2 = api("/api/state")["sources"][vtr_idx]
-        check("VTR 暂停后画面冻结", p1["paused"] and abs(p2["position"] - p1["position"]) < 0.25,
+        check("VTR 暂停后画面冻结", p1["paused"] and p1["position"] > 0 and abs(p2["position"] - p1["position"]) < 0.25,
               f"{p1['position']}s -> {p2['position']}s")
         api("/api/vtr", {"i": vtr_idx, "action": "restart"})
         time.sleep(1.5)
@@ -170,6 +186,7 @@ def main():
         time.sleep(2)
         st = api("/api/state")
         # 性能只做观测：本机演示环境要跑 8 路合成信号，不能代表生产机的真实负载
+        api("/api/record", {"on": False})
         perf = st["perf"]
         slow_pct = 100.0 * perf["slow_ticks"] / max(1, perf["ticks"])
         print(f"  · 性能观测：慢帧 {perf['slow_ticks']}/{perf['ticks']} ({slow_pct:.0f}%)，"
